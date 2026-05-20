@@ -1,0 +1,17 @@
+{
+  "name": "享樂業績登記",
+  "short_name": "享樂業績",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0d0e15",
+  "theme_color": "#0d0e15",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='512' height='512' viewBox='0 0 512 512'><rect width='512' height='512' rx='100' fill='%230d0e15'/><circle cx='256' cy='256' r='200' fill='none' stroke='%2300f2fe' stroke-width='14'/><text x='50%' y='55%' font-family='sans-serif' font-size='220' font-weight='bold' fill='%23fff' text-anchor='middle' dominant-baseline='middle'>享</text></svg>",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
