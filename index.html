@@ -126,6 +126,24 @@
                 border: 1px solid #8a6d2f; border-radius: 4px; font-size: 14px;
                 letter-spacing: 2px; cursor: pointer; font-family: inherit; }
   #copyDone { font-size: 13px; color: #e8cf8f; text-align: center; margin-top: 8px; min-height: 17px; }
+  .salary-head { display: flex; justify-content: space-between; align-items: baseline;
+                 margin-bottom: 12px; }
+  .salary-head .range { font-size: 16px; font-weight: 700; letter-spacing: 2px; color: #e8cf8f; }
+  .salary-head .label { font-size: 11px; letter-spacing: 3px; color: #8d8674; }
+  .salary-row { display: flex; align-items: center; gap: 8px; padding: 9px 2px;
+                border-bottom: 1px solid #211e18; font-size: 14px; }
+  .salary-row .venue { flex: 1.2; color: #f5efe0; }
+  .salary-row .count { flex: .7; color: #a79d86; text-align: right; }
+  .salary-row input { flex: 1; width: 70px; padding: 7px 8px; font-size: 14px; color: #f5efe0;
+                      background: #131210; border: 1px solid #2c2820; border-radius: 4px;
+                      outline: none; font-family: inherit; text-align: right; }
+  .salary-row input:focus { border-color: #c9a45c; }
+  .salary-row .subtotal { flex: 1.1; text-align: right; color: #e8cf8f; font-weight: 700; }
+  .salary-total { display: flex; justify-content: space-between; align-items: baseline;
+                  margin-top: 14px; padding-top: 12px; border-top: 1px solid #3a3122;
+                  font-size: 16px; font-weight: 700; letter-spacing: 2px; }
+  .salary-total .num { font-size: 24px; color: #e8cf8f; }
+  .salary-note { font-size: 12px; color: #8d8674; margin-top: 8px; line-height: 1.6; }
   .footer { text-align: center; font-size: 13px; letter-spacing: 3px; color: #c9a45c; margin-top: 12px; }
 </style>
 </head>
@@ -136,13 +154,14 @@
 
   <div class="page-tabs">
     <button type="button" class="page-tab active" id="tabRegister" onclick="showPage('register')">登記</button>
-    <button type="button" class="page-tab" id="tabMemo" onclick="showPage('memo')">備忘錄</button>
+    <button type="button" class="page-tab" id="tabMemo" onclick="showPage('memo')">業績表</button>
+    <button type="button" class="page-tab" id="tabSalary" onclick="showPage('salary')">薪資</button>
   </div>
 
   <div id="registerView">
   <div id="form">
-    <input id="quickInput" type="text" autocomplete="off" placeholder="日期 店家 時段 公關 客戶編號">
-    <div class="hint">客戶編號也可以打名字。<br>格式：<b>日期/店家/時段/公關/客戶編號</b></div>
+    <input id="quickInput" type="text" autocomplete="off" placeholder="日期 店家 時段 公關 客戶編號 折扣">
+    <div class="hint">客戶編號也可以打名字。<br>格式：<b>日期/店家/時段/公關/客戶編號/折扣</b><br>有折扣最後加「折500」</div>
     <div id="msg"></div>
     <div class="chips" id="chips"></div>
     <button type="button" class="edit-link" onclick="toggleVenueEdit()">編輯館別</button>
@@ -182,6 +201,27 @@
 
   </div>
 
+  <div id="salaryView" style="display:none">
+    <div class="salary-head">
+      <span class="range" id="salaryRange"></span>
+      <span class="label">獎金結算</span>
+    </div>
+    <div class="btn-row" style="margin-top:0">
+      <button class="outline-btn" onclick="setSalaryWeek(0)">本週</button>
+      <button class="outline-btn" onclick="setSalaryWeek(1)">上週</button>
+      <select class="week-select" id="salaryWeekSelect" onchange="selectSalaryWeek(this.value)"></select>
+    </div>
+    <div id="salaryList" style="margin-top:10px"></div>
+    <div class="salary-note" id="salaryNote" style="margin-top:14px"></div>
+    <div class="salary-total" style="margin-top:6px"><span>獎金總計</span><span><span class="num" id="salaryTotal">0</span> 元</span></div>
+    <div id="salaryDiscounts"></div>
+    <div class="btn-row">
+      <button class="outline-btn" onclick="saveBonus()">確認獎金設定</button>
+      <button class="outline-btn" onclick="shareSalaryToLine()">分享到 LINE</button>
+    </div>
+    <div class="salary-note">每館獎金先預設 500，有變動改好按「確認獎金設定」。登記時後面加「折500」會從獎金扣掉。</div>
+  </div>
+
   <div class="footer">SIN 製作</div>
 </div>
 
@@ -208,20 +248,34 @@ function mondayOf(d) { const m = new Date(d); m.setDate(d.getDate() - ((d.getDay
 function parseLine(text, defaultDate) {
   let tokens = text.trim().split(/\s+/).filter(Boolean);
   if (!tokens.length) return { error: '' };
-  let date = defaultDate, note = '';
+  let date = defaultDate, note = '', discount = 0;
   const dm = tokens[0].match(/^(\d{1,2})[\/\-](\d{1,2})$/);
   if (dm) { date = `${new Date().getFullYear()}-${pad(dm[1])}-${pad(dm[2])}`; tokens.shift(); }
   else if (/^\d{4}-\d{2}-\d{2}$/.test(tokens[0])) date = tokens.shift();
+  const discountIdx = tokens.findIndex(t => /^(折扣?|-)\d+$/.test(t));
+  if (discountIdx >= 0) {
+    discount = Number(tokens[discountIdx].replace(/^(折扣?|-)/, ''));
+    tokens.splice(discountIdx, 1);
+  }
   if (tokens.length && NOTES.includes(tokens[tokens.length-1])) note = tokens.pop();
   if (tokens.length < 4) return { error: '還缺東西：館別 時段 公關 客戶編號' };
-  let [shop, timeSlot, prName, customerId] = tokens;
+  const shop0 = tokens[0], timeSlot0 = tokens[1];
+  let shop = shop0, timeSlot = timeSlot0;
+  const prNames = tokens.slice(2, -1);
+  const customerId = tokens[tokens.length - 1];
   const nm = shop.match(/^([1-7])館?$/);
   if (nm) shop = VENUES[Number(nm[1]) - 1];
   if (!VENUES.includes(shop) && !ALIASES.includes(shop))
     return { error: `館別看不懂：「${shop}」，可用 1～7 或館名` };
   if (!/^\d{1,2}:?\d{2}$/.test(timeSlot))
     return { error: `時段要打數字，例如 1300（你打的是「${timeSlot}」）` };
-  return { record: { shop, timeSlot: timeSlot.replace(':', ''), prName, customerId, note, date } };
+  const cleanTime = timeSlot.replace(':', '');
+  const perDiscount = prNames.length ? Math.floor(discount / prNames.length) : 0;
+  const records = prNames.map((prName, i) => ({
+    shop, timeSlot: cleanTime, prName, customerId, note, date,
+    discount: perDiscount + (i === 0 ? discount - perDiscount * prNames.length : 0)
+  }));
+  return { record: records[0], records };
 }
 
 /* ---------- 儲存：IndexedDB 優先，被擋就用 localStorage，再被擋就先放記憶體 ---------- */
@@ -283,10 +337,10 @@ function render() {
   const list = records.filter(r => period.test(r.date))
     .sort((a, b) => a.date.localeCompare(b.date) || Number(a.timeSlot) - Number(b.timeSlot));
   const lines = [period.range];
-  let html = `<div class="memo-range"><span>${period.range}</span><span class="memo-label">備忘錄</span></div>`;
+  let html = `<div class="memo-range"><span>${period.range}</span><span class="memo-label">業績表</span></div>`;
   list.forEach(item => {
     lines.push(shortDate(item.date));
-    lines.push(`${item.shop} ${item.timeSlot} ${item.prName} ${item.customerId}${item.note ? ' ' + item.note : ''}`);
+    lines.push(`${item.shop} ${item.timeSlot} ${item.prName} ${item.customerId}${item.note ? ' ' + item.note : ''}${item.discount ? ' 折' + item.discount : ''}`);
   });
   const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   memoPage = Math.min(Math.max(memoPage, 0), pages - 1);
@@ -298,6 +352,7 @@ function render() {
     html += `<div class="memo-item${item.id === lastAddedId ? ' just-added' : ''}">` +
       `${item.shop} ${item.timeSlot} ${item.prName} ${item.customerId}` +
       (item.note ? `<span class="note-tag">${item.note}</span>` : '') +
+      (item.discount ? `<span class="note-tag">折${item.discount}</span>` : '') +
       `<button class="del" onclick="deleteRecord(${item.id})">✕</button></div>`;
   });
   html += '</div>' + pagerHtml(list.length);
@@ -317,9 +372,93 @@ function backToThisWeek() { memoPage = 0; searchKeyword = ''; $('searchInput').v
 function showPage(page) {
   $('registerView').style.display = page === 'register' ? '' : 'none';
   $('memoView').style.display = page === 'memo' ? '' : 'none';
+  $('salaryView').style.display = page === 'salary' ? '' : 'none';
   $('tabRegister').classList.toggle('active', page === 'register');
   $('tabMemo').classList.toggle('active', page === 'memo');
+  $('tabSalary').classList.toggle('active', page === 'salary');
   if (page === 'memo') render();
+  if (page === 'salary') renderSalary();
+}
+let salaryMonday = new Date(mondayOf(new Date(todayStr())).getTime() - 7*24*60*60*1000);
+let bonusSettings = {};
+try { bonusSettings = JSON.parse(localStorage.getItem('EnjoySalesDB_PWA_bonus') || '{}'); } catch (e) {}
+function bonusOf(venue) { return bonusSettings[venue] != null ? bonusSettings[venue] : 500; }
+function setSalaryWeek(weeksAgo) {
+  salaryMonday = new Date(mondayOf(new Date(todayStr())).getTime() - weeksAgo*7*24*60*60*1000);
+  renderSalary();
+}
+function selectSalaryWeek(value) {
+  if (!value) return;
+  salaryMonday = new Date(value + 'T00:00:00');
+  renderSalary();
+}
+function salaryData() {
+  const sun = new Date(salaryMonday.getTime() + 6*24*60*60*1000);
+  const weekRecords = records.filter(r => r.date >= toStr(salaryMonday) && r.date <= toStr(sun));
+  const venues = [...new Set([...VENUES, ...weekRecords.map(r => r.shop)])];
+  const rows = venues.map(venue => {
+    const list = weekRecords.filter(r => r.shop === venue);
+    const discount = list.reduce((a, r) => a + (r.discount || 0), 0);
+    const bonus = bonusOf(venue);
+    return { venue, count: list.length, bonus, discount, subtotal: list.length * bonus - discount };
+  });
+  return { sun, rows, total: rows.reduce((a, r) => a + r.subtotal, 0),
+           totalCount: weekRecords.length,
+           totalDiscount: rows.reduce((a, r) => a + r.discount, 0),
+           discountRecords: weekRecords.filter(r => r.discount > 0) };
+}
+function renderSalary() {
+  const data = salaryData();
+  $('salaryRange').textContent = `${shortDate(toStr(salaryMonday))}-${shortDate(toStr(data.sun))}`;
+  $('salaryList').innerHTML = data.rows.map(row =>
+    `<div class="salary-row"><span class="venue">${row.venue}</span>` +
+    `<span class="count">${row.count} 隻</span>` +
+    `<input type="number" inputmode="numeric" data-venue="${row.venue}" value="${row.bonus}">` +
+    `<span class="subtotal">${row.subtotal.toLocaleString()} 元</span></div>`
+  ).join('');
+  $('salaryTotal').textContent = data.total.toLocaleString();
+  $('salaryNote').textContent = `共 ${data.totalCount} 隻` +
+    (data.totalDiscount ? `，折扣共扣 ${data.totalDiscount.toLocaleString()} 元` : '');
+  $('salaryDiscounts').innerHTML = data.discountRecords.length
+    ? '<div class="salary-note" style="color:#e8cf8f;letter-spacing:2px;margin-top:12px">折扣備註</div>' +
+      data.discountRecords.map(r =>
+        `<div class="salary-row"><span class="venue">${shortDate(r.date)} ${r.shop}</span>` +
+        `<span class="count">${r.prName} ${r.customerId}</span>` +
+        `<span class="subtotal" style="color:#a79d86;font-weight:400;font-size:13px">折${r.discount.toLocaleString()}</span></div>`).join('')
+    : '';
+  const sel = $('salaryWeekSelect');
+  const thisMon = mondayOf(new Date(todayStr()));
+  sel.innerHTML = '<option value="">更早週次…</option>';
+  for (let i = 2; i < 14; i++) {
+    const m = new Date(thisMon.getTime() - i*7*24*60*60*1000);
+    const sun = new Date(m.getTime() + 6*24*60*60*1000);
+    const opt = document.createElement('option');
+    opt.value = toStr(m);
+    opt.textContent = `${i === 2 ? '上上週 ' : ''}${shortDate(toStr(m))}-${shortDate(toStr(sun))}`;
+    sel.appendChild(opt);
+  }
+  sel.value = [...sel.options].some(o => o.value === toStr(salaryMonday)) ? toStr(salaryMonday) : '';
+}
+function saveBonus() {
+  document.querySelectorAll('#salaryList input[data-venue]').forEach(input => {
+    bonusSettings[input.dataset.venue] = Number(input.value) || 0;
+  });
+  try { localStorage.setItem('EnjoySalesDB_PWA_bonus', JSON.stringify(bonusSettings)); } catch (e) {}
+  renderSalary();
+  $('salaryNote').textContent = '獎金設定已確認存好。';
+}
+function shareSalaryToLine() {
+  const data = salaryData();
+  const lines = [`${shortDate(toStr(salaryMonday))}-${shortDate(toStr(data.sun))} 獎金結算`];
+  data.rows.filter(r => r.count > 0).forEach(r =>
+    lines.push(`${r.venue} ${r.count}隻 x ${r.bonus}${r.discount ? ' - 折' + r.discount : ''} = ${r.subtotal.toLocaleString()}元`));
+  if (data.discountRecords.length) {
+    lines.push('折扣備註：');
+    data.discountRecords.forEach(r =>
+      lines.push(`${shortDate(r.date)} ${r.shop} ${r.prName} ${r.customerId} 折${r.discount.toLocaleString()}`));
+  }
+  lines.push(`獎金總計 ${data.total.toLocaleString()} 元`);
+  window.open('https://line.me/R/share?text=' + encodeURIComponent(lines.join('\n')), '_blank');
 }
 function searchRecords() {
   memoPage = 0;
@@ -353,7 +492,7 @@ function renderSearch() {
   let html = `<div class="memo-range"><span>搜尋「${searchKeyword}」</span><span class="memo-label">預約紀錄</span></div>`;
   list.forEach(item => {
     lines.push(shortDate(item.date));
-    lines.push(`${item.shop} ${item.timeSlot} ${item.prName} ${item.customerId}${item.note ? ' ' + item.note : ''}`);
+    lines.push(`${item.shop} ${item.timeSlot} ${item.prName} ${item.customerId}${item.note ? ' ' + item.note : ''}${item.discount ? ' 折' + item.discount : ''}`);
   });
   const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   memoPage = Math.min(Math.max(memoPage, 0), pages - 1);
@@ -364,6 +503,7 @@ function renderSearch() {
     html += `<div class="memo-date">${item.date}</div>`;
     html += `<div class="memo-item">${item.shop} ${item.timeSlot} ${item.prName} ${item.customerId}` +
       (item.note ? `<span class="note-tag">${item.note}</span>` : '') +
+      (item.discount ? `<span class="note-tag">折${item.discount}</span>` : '') +
       `<button class="del" onclick="deleteRecord(${item.id})">✕</button></div>`;
   });
   html += '</div>' + pagerHtml(list.length);
@@ -520,7 +660,8 @@ function preview() {
   const r = parseLine(text, $('date').value || todayStr());
   if (r.record) {
     const x = r.record;
-    $('msg').textContent = `將登記：${shortDate(x.date)} ${x.shop} ${x.timeSlot} ${x.prName} ${x.customerId}${x.note ? ' ' + x.note : ''}`;
+    const names = r.records.map(rec => rec.prName).join('、');
+    $('msg').textContent = `將登記 ${r.records.length} 隻：${shortDate(x.date)} ${x.shop} ${x.timeSlot} ${names} ${x.customerId}${x.note ? ' ' + x.note : ''}${r.records.reduce((a, rec) => a + (rec.discount || 0), 0) ? ' 折' + r.records.reduce((a, rec) => a + (rec.discount || 0), 0) : ''}`;
     $('msg').className = 'ok';
   } else {
     $('msg').textContent = r.error;
@@ -535,18 +676,21 @@ function submitEntry() {
   const r = parseLine($('quickInput').value, $('date').value || todayStr());
   if (!r.record) { preview(); return; }
   const record = r.record;
-  record.id = Date.now();
-  records.push(record);
-  lsSave(); idbPut(record);
+  r.records.forEach((rec, i) => {
+    rec.id = Date.now() + i;
+    records.push(rec);
+    idbPut(rec);
+  });
+  lsSave();
   memoMonday = mondayOf(new Date(record.date));
   memoPage = 999;
-  lastAddedId = record.id;
+  lastAddedId = r.records[r.records.length - 1].id;
   $('quickInput').value = '';
   $('date').value = todayStr();
-  $('msg').textContent = `已登記：${shortDate(record.date)} ${record.shop} ${record.timeSlot} ${record.prName} ${record.customerId}${record.note ? ' ' + record.note : ''}`;
+  $('msg').textContent = `已登記 ${r.records.length} 隻：${shortDate(record.date)} ${record.shop} ${record.timeSlot} ${r.records.map(rec => rec.prName).join('、')} ${record.customerId}${record.note ? ' ' + record.note : ''}`;
   $('msg').className = 'ok';
   render();
-  showPage('memo');
+  $('quickInput').focus();
 }
 $('quickInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitEntry(); });
 
