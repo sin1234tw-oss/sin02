@@ -130,6 +130,7 @@
   <div class="btn-row">
     <button class="outline-btn" onclick="shareToLine()">分享到 LINE</button>
     <button class="outline-btn" onclick="copyMemo()">複製文字</button>
+    <button class="outline-btn ghost" id="lastWeekBtn" onclick="showLastWeek()">看上週</button>
     <button class="outline-btn ghost" id="backBtn" onclick="backToThisWeek()" style="display:none">回到本週</button>
   </div>
   <div id="copyDone"></div>
@@ -213,7 +214,7 @@ function memoPeriod() {
   const sun = new Date(memoMonday); sun.setDate(memoMonday.getDate() + 6);
   const isThisWeek = toStr(memoMonday) === toStr(mondayOf(new Date(todayStr())));
   return {
-    label: isThisWeek ? '本週業績' : '該週業績',
+    label: isThisWeek ? '本週業績' : (toStr(memoMonday) === toStr(new Date(mondayOf(new Date(todayStr())).getTime() - 7*24*60*60*1000)) ? '上週業績' : '該週業績'),
     range: `${shortDate(toStr(memoMonday))}-${shortDate(toStr(sun))}`,
     isThisWeek,
     test: s => s >= toStr(memoMonday) && s <= toStr(sun)
@@ -222,6 +223,10 @@ function memoPeriod() {
 function render() {
   const period = memoPeriod();
   $('backBtn').style.display = period.isThisWeek ? 'none' : '';
+  $('lastWeekBtn').style.display = period.isThisWeek ? '' : 'none';
+  const lwMon = new Date(mondayOf(new Date(todayStr())).getTime() - 7*24*60*60*1000);
+  const lwSun = new Date(lwMon.getTime() + 6*24*60*60*1000);
+  $('lastWeekBtn').textContent = `看上週（${shortDate(toStr(lwMon))}-${shortDate(toStr(lwSun))}）`;
   const list = records.filter(r => period.test(r.date))
     .sort((a, b) => a.date.localeCompare(b.date) || Number(a.timeSlot) - Number(b.timeSlot));
   const lines = [period.range];
@@ -243,6 +248,11 @@ function render() {
   memoText = lines.join('\n');
 }
 function backToThisWeek() { memoMonday = mondayOf(new Date(todayStr())); lastAddedId = null; render(); }
+function showLastWeek() {
+  memoMonday = new Date(mondayOf(new Date(todayStr())).getTime() - 7*24*60*60*1000);
+  lastAddedId = null; render();
+  $('memo').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 let pendingDeleteId = null;
 function deleteRecord(id) {
   if (pendingDeleteId !== id) {
