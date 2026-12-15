@@ -13,16 +13,18 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
-    background: #0a0a0a; color: #ece7db; margin: 0; padding: 10px 10px 20px;
+    background: #0a0a0a; color: #ece7db; margin: 0; padding: 14px 12px 22px;
   }
   .wrap { max-width: 500px; margin: 0 auto; }
-  h1 { margin: 2px 0 12px; font-size: 20px; letter-spacing: 3px; color: #f5efe0;
-       padding-bottom: 10px; border-bottom: 1px solid #3a3122; }
+  .header-en { font-size: 9px; letter-spacing: 4px; color: #c9a45c; margin: 2px 0 5px; }
+  h1 { margin: 0 0 14px; font-size: 21px; font-weight: 700; letter-spacing: 4px; color: #f5efe0;
+       padding-bottom: 12px; border-bottom: 1px solid #3a3122; position: relative; }
+  h1::after { content: ''; position: absolute; left: 0; bottom: -1px; width: 44px; height: 1px; background: #c9a45c; }
 
   #quickInput {
     width: 100%; padding: 10px; font-size: 16px; letter-spacing: 1px;
     color: #f5efe0; background: #131210; border: 1px solid #8a6d2f;
-    border-radius: 4px; outline: none; font-family: inherit;
+    border-radius: 6px; outline: none; font-family: inherit;
   }
   #quickInput:focus { border-color: #c9a45c; }
   #quickInput::placeholder { color: #5d5747; font-size: 15px; }
@@ -68,16 +70,18 @@
   #date { flex: 1; padding: 9px; font-size: 13px; color: #f5efe0; background: #131210;
           border: 1px solid #2c2820; border-radius: 4px; outline: none;
           color-scheme: dark; font-family: inherit; }
-  #submitBtn { flex: 2; padding: 9px; background: #c9a45c; color: #141005; border: none;
+  #submitBtn { flex: 2; padding: 9px; background: linear-gradient(180deg, #d4af37, #b08d45); color: #141005; border: none;
                border-radius: 4px; font-size: 15px; font-weight: 700;
                letter-spacing: 3px; cursor: pointer; font-family: inherit; }
   #submitBtn:active { background: #b08d45; }
 
-  .memo { margin-top: 16px; background: #12110e; border: 1px solid #2c2820;
-          border-left: 3px solid #c9a45c; border-radius: 4px; padding: 12px 12px 10px;
+  .memo { margin-top: 18px; background: #111009; border: 1px solid #332c1e;
+          border-left: 3px solid #c9a45c; border-radius: 6px; padding: 14px 14px 12px;
           font-size: 14px; line-height: 1.45; }
-  .memo-range { font-size: 16px; font-weight: 700; letter-spacing: 2px; color: #e8cf8f;
-                padding-bottom: 8px; border-bottom: 1px solid #3a3122; margin-bottom: 10px; }
+  .memo-range { display: flex; justify-content: space-between; align-items: baseline;
+                font-size: 16px; font-weight: 700; letter-spacing: 2px; color: #e8cf8f;
+                padding-bottom: 9px; border-bottom: 1px solid #3a3122; margin-bottom: 10px; }
+  .memo-range .memo-label { font-size: 11px; font-weight: 600; letter-spacing: 3px; color: #8d8674; }
   .memo-date { color: #8d8674; font-size: 13px; letter-spacing: 1px; margin-top: 8px; }
   .memo-item { position: relative; padding: 1px 30px 1px 0; color: #f5efe0; }
   .memo-item.just-added { background: #241d10; border-radius: 3px; }
@@ -104,11 +108,12 @@
 </head>
 <body>
 <div class="wrap">
+  <div class="header-en">PERFORMANCE REGISTRATION</div>
   <h1>享樂業績登記</h1>
 
   <div id="form">
     <input id="quickInput" type="text" autocomplete="off" placeholder="愛寶 1300 斑比 0001">
-    <div class="hint">客戶編號也可以打名字。補登別天，最前面加日期：<b>12/14 愛寶 1300 斑比 0001</b></div>
+    <div class="hint">客戶編號也可以打名字。<br>補登別天，最前面加日期：<b>12/14 愛寶 1300 斑比 0001</b></div>
     <div id="msg"></div>
     <div class="chips" id="chips"></div>
     <button type="button" class="edit-link" onclick="toggleVenueEdit()">編輯館別</button>
@@ -230,7 +235,7 @@ function render() {
   const list = records.filter(r => period.test(r.date))
     .sort((a, b) => a.date.localeCompare(b.date) || Number(a.timeSlot) - Number(b.timeSlot));
   const lines = [period.range];
-  let html = `<div class="memo-range">${period.range}</div>`;
+  let html = `<div class="memo-range"><span>${period.range}</span><span class="memo-label">備忘錄</span></div>`;
   if (!list.length) html += `<div class="memo-empty">還沒有紀錄，上面打一行登記第一隻。</div>`;
   list.forEach(item => {
     lines.push(shortDate(item.date));
@@ -355,8 +360,9 @@ function insertToken(token, atStart) {
   const input = $('quickInput');
   let parts = input.value.trim().split(/\s+/).filter(Boolean);
   if (atStart) {
-    if (parts.length && (VENUES.includes(parts[0]) || ALIASES.includes(parts[0]) || /^[1-7]館?$/.test(parts[0]))) parts[0] = token;
-    else parts.unshift(token);
+    const idx = (parts.length && (/^\d{1,2}[\/-]\d{1,2}$/.test(parts[0]) || /^\d{4}-\d{2}-\d{2}$/.test(parts[0]))) ? 1 : 0;
+    if (parts.length > idx && (VENUES.includes(parts[idx]) || ALIASES.includes(parts[idx]) || /^[1-7]館?$/.test(parts[idx]))) parts[idx] = token;
+    else parts.splice(idx, 0, token);
   } else if (!parts.includes(token)) parts.push(token);
   input.value = parts.join(' ') + ' ';
   input.focus(); preview();
