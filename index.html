@@ -13,16 +13,21 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
-    background: #0a0a0a; color: #ece7db; margin: 0; padding: 14px 12px 22px;
+    background: #0a0a0a; color: #ece7db; margin: 0; padding: 12px 10px 20px;
   }
   .wrap { max-width: 500px; margin: 0 auto; }
   .header-en { font-size: 9px; letter-spacing: 4px; color: #c9a45c; margin: 2px 0 5px; }
-  h1 { margin: 0 0 14px; font-size: 21px; font-weight: 700; letter-spacing: 4px; color: #f5efe0;
-       padding-bottom: 12px; border-bottom: 1px solid #3a3122; position: relative; }
+  h1 { margin: 0 0 10px; font-size: 19px; font-weight: 700; letter-spacing: 4px; color: #f5efe0;
+       padding-bottom: 9px; border-bottom: 1px solid #3a3122; position: relative; }
   h1::after { content: ''; position: absolute; left: 0; bottom: -1px; width: 44px; height: 1px; background: #c9a45c; }
 
+  .page-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .page-tab { flex: 1; padding: 10px; font-size: 15px; font-weight: 700; letter-spacing: 3px;
+              color: #a79d86; background: #131210; border: 1px solid #2c2820;
+              border-radius: 4px; cursor: pointer; font-family: inherit; }
+  .page-tab.active { color: #141005; background: linear-gradient(180deg, #d4af37, #b08d45); border-color: #c9a45c; }
   #quickInput {
-    width: 100%; padding: 10px; font-size: 16px; letter-spacing: 1px;
+    width: 100%; padding: 9px 10px; font-size: 15px; letter-spacing: 1px;
     color: #f5efe0; background: #131210; border: 1px solid #8a6d2f;
     border-radius: 6px; outline: none; font-family: inherit;
   }
@@ -30,19 +35,19 @@
   #quickInput::placeholder { color: #5d5747; font-size: 15px; }
   .hint { font-size: 11px; color: #8d8674; margin-top: 7px; }
   .hint b { color: #e8cf8f; font-weight: 600; }
-  #msg { font-size: 12px; margin-top: 7px; min-height: 18px; color: #a79d86; }
+  #msg { font-size: 12px; margin-top: 5px; min-height: 15px; color: #a79d86; }
   #msg.ok { color: #e8cf8f; }
   #msg.err { color: #d98a7a; }
 
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .chip { padding: 5px 9px; font-size: 12px; color: #cfc6ad; background: #131210;
+  .chip { padding: 4px 8px; font-size: 12px; color: #cfc6ad; background: #131210;
           border: 1px solid #2c2820; border-radius: 20px; cursor: pointer;
           letter-spacing: 1px; font-family: inherit; }
   .chip:active { border-color: #c9a45c; color: #e8cf8f; }
   .chip .n { color: #c9a45c; font-size: 12px; margin-right: 4px; }
   .chip.note { border-style: dashed; }
 
-  .edit-link { display: block; margin: 10px 0 0 auto; background: none; border: none;
+  .edit-link { display: block; margin: 6px 0 0 auto; background: none; border: none;
                color: #8d8674; font-size: 13px; letter-spacing: 1px; cursor: pointer;
                font-family: inherit; padding: 4px 2px; }
   #venueEdit { display: none; margin-top: 8px; padding: 14px; background: #12110e;
@@ -67,37 +72,43 @@
              border-radius: 4px; font-size: 14px; font-weight: 700; letter-spacing: 2px;
              cursor: pointer; font-family: inherit; }
   .row { display: flex; gap: 8px; margin-top: 10px; }
-  #date { flex: 1; padding: 9px; font-size: 13px; color: #f5efe0; background: #131210;
+  #date { flex: 1; padding: 8px; font-size: 13px; color: #f5efe0; background: #131210;
           border: 1px solid #2c2820; border-radius: 4px; outline: none;
           color-scheme: dark; font-family: inherit; }
-  #submitBtn { flex: 2; padding: 9px; background: linear-gradient(180deg, #d4af37, #b08d45); color: #141005; border: none;
+  #submitBtn { flex: 2; padding: 8px; background: linear-gradient(180deg, #d4af37, #b08d45); color: #141005; border: none;
                border-radius: 4px; font-size: 15px; font-weight: 700;
                letter-spacing: 3px; cursor: pointer; font-family: inherit; }
   #submitBtn:active { background: #b08d45; }
 
-  .memo { margin-top: 18px; background: #111009; border: 1px solid #332c1e;
-          border-left: 3px solid #c9a45c; border-radius: 6px; padding: 14px 14px 12px;
-          font-size: 14px; line-height: 1.45; }
+  .memo { margin-top: 14px; background: #111009; border: 1px solid #332c1e;
+          border-left: 3px solid #c9a45c; border-radius: 6px; padding: 12px 12px 10px;
+          font-size: 13px; line-height: 1.4; }
   .memo-range { display: flex; justify-content: space-between; align-items: baseline;
-                font-size: 16px; font-weight: 700; letter-spacing: 2px; color: #e8cf8f;
+                font-size: 15px; font-weight: 700; letter-spacing: 2px; color: #e8cf8f;
                 padding-bottom: 9px; border-bottom: 1px solid #3a3122; margin-bottom: 10px; }
   .memo-range .memo-label { font-size: 11px; font-weight: 600; letter-spacing: 3px; color: #8d8674; }
-  .memo-date { color: #8d8674; font-size: 13px; letter-spacing: 1px; margin-top: 8px; }
+  .memo-date { color: #8d8674; font-size: 12px; letter-spacing: 1px; margin-top: 6px; }
   .memo-item { position: relative; padding: 1px 30px 1px 0; color: #f5efe0; }
   .memo-item.just-added { background: #241d10; border-radius: 3px; }
   .memo-item .note-tag { color: #e8cf8f; font-size: 13px; margin-left: 6px; }
   .memo-item .del { position: absolute; right: 0; top: 50%; transform: translateY(-50%);
                     background: transparent; color: #a79d86; border: none;
                     font-size: 16px; cursor: pointer; padding: 6px; }
+  .pager { display: flex; justify-content: space-between; align-items: center;
+           margin-top: 10px; font-size: 13px; color: #a79d86; }
+  .pager button { padding: 6px 14px; background: transparent; color: #e8cf8f;
+                  border: 1px solid #8a6d2f; border-radius: 4px; font-size: 13px;
+                  letter-spacing: 1px; cursor: pointer; font-family: inherit; }
+  .pager button:disabled { color: #5d5747; border-color: #2c2820; }
   .memo-empty { color: #6f6855; font-size: 15px; padding: 6px 0; }
   .memo-total { margin-top: 12px; padding-top: 10px; border-top: 1px solid #3a3122;
                 font-size: 16px; font-weight: 700; letter-spacing: 2px; color: #f5efe0;
                 display: flex; justify-content: space-between; align-items: baseline; }
-  .memo-total .num { font-size: 24px; color: #e8cf8f; }
+  .memo-total .num { font-size: 22px; color: #e8cf8f; }
   .memo-total .unit { font-size: 15px; color: #a79d86; margin-left: 4px; }
 
   .btn-row { display: flex; gap: 8px; margin-top: 10px; }
-  .outline-btn { flex: 1; padding: 9px; background: transparent; color: #e8cf8f;
+  .outline-btn { flex: 1; padding: 8px; background: transparent; color: #e8cf8f;
                  border: 1px solid #8a6d2f; border-radius: 4px; font-size: 13px;
                  font-weight: 600; letter-spacing: 2px; cursor: pointer; font-family: inherit; }
   .outline-btn:active { background: #1c1810; }
@@ -105,17 +116,17 @@
   .week-select { flex: 1.2; padding: 9px 8px; font-size: 13px; color: #e8cf8f;
                  background: #131210; border: 1px solid #8a6d2f; border-radius: 4px;
                  outline: none; font-family: inherit; }
-  .search-row { display: flex; gap: 8px; margin-top: 14px; }
-  #searchInput { flex: 1; padding: 10px 12px; font-size: 15px; color: #f5efe0;
+  .search-row { display: flex; gap: 8px; }
+  #searchInput { flex: 1; padding: 9px 10px; font-size: 14px; color: #f5efe0;
                  background: #131210; border: 1px solid #2c2820; border-radius: 4px;
                  outline: none; font-family: inherit; }
   #searchInput:focus { border-color: #c9a45c; }
   #searchInput::placeholder { color: #5d5747; font-size: 14px; }
-  .search-btn { padding: 10px 16px; background: transparent; color: #e8cf8f;
+  .search-btn { padding: 9px 14px; background: transparent; color: #e8cf8f;
                 border: 1px solid #8a6d2f; border-radius: 4px; font-size: 14px;
                 letter-spacing: 2px; cursor: pointer; font-family: inherit; }
   #copyDone { font-size: 13px; color: #e8cf8f; text-align: center; margin-top: 8px; min-height: 17px; }
-  .footer { text-align: center; font-size: 13px; letter-spacing: 3px; color: #c9a45c; margin-top: 20px; }
+  .footer { text-align: center; font-size: 13px; letter-spacing: 3px; color: #c9a45c; margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -123,6 +134,12 @@
   <div class="header-en">PERFORMANCE REGISTRATION</div>
   <h1>享樂業績登記</h1>
 
+  <div class="page-tabs">
+    <button type="button" class="page-tab active" id="tabRegister" onclick="showPage('register')">登記</button>
+    <button type="button" class="page-tab" id="tabMemo" onclick="showPage('memo')">備忘錄</button>
+  </div>
+
+  <div id="registerView">
   <div id="form">
     <input id="quickInput" type="text" autocomplete="off" placeholder="日期 店家 時段 公關 客戶編號">
     <div class="hint">客戶編號也可以打名字。<br>格式：<b>日期/店家/時段/公關/客戶編號</b></div>
@@ -143,6 +160,9 @@
     </div>
   </div>
 
+  </div>
+
+  <div id="memoView" style="display:none">
   <div class="search-row">
     <input id="searchInput" type="text" autocomplete="off" placeholder="查客人預約紀錄（編號或客戶名）">
     <button type="button" class="search-btn" onclick="searchRecords()">搜尋</button>
@@ -159,6 +179,8 @@
     <select class="week-select" id="weekSelect" onchange="selectWeek(this.value)"></select>
   </div>
   <div id="copyDone"></div>
+
+  </div>
 
   <div class="footer">SIN 製作</div>
 </div>
@@ -206,6 +228,8 @@ function parseLine(text, defaultDate) {
 let db = null, records = [], lastAddedId = null, memoText = '';
 let memoMonday = mondayOf(new Date(todayStr()));
 let searchKeyword = '';
+let memoPage = 0;
+const PAGE_SIZE = 5;
 const LS_KEY = 'EnjoySalesDB_PWA_records';
 
 function lsLoad() { try { return JSON.parse(localStorage.getItem(LS_KEY) || '[]'); } catch (e) { return []; } }
@@ -260,16 +284,23 @@ function render() {
     .sort((a, b) => a.date.localeCompare(b.date) || Number(a.timeSlot) - Number(b.timeSlot));
   const lines = [period.range];
   let html = `<div class="memo-range"><span>${period.range}</span><span class="memo-label">備忘錄</span></div>`;
-  if (!list.length) html += `<div class="memo-empty">還沒有紀錄，上面打一行登記第一隻。</div>`;
   list.forEach(item => {
     lines.push(shortDate(item.date));
     lines.push(`${item.shop} ${item.timeSlot} ${item.prName} ${item.customerId}${item.note ? ' ' + item.note : ''}`);
+  });
+  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+  memoPage = Math.min(Math.max(memoPage, 0), pages - 1);
+  const pageItems = list.slice(memoPage * PAGE_SIZE, memoPage * PAGE_SIZE + PAGE_SIZE);
+  html += '<div class="memo-list">';
+  if (!list.length) html += `<div class="memo-empty">還沒有紀錄，上面打一行登記第一隻。</div>`;
+  pageItems.forEach(item => {
     html += `<div class="memo-date">${shortDate(item.date)}</div>`;
     html += `<div class="memo-item${item.id === lastAddedId ? ' just-added' : ''}">` +
       `${item.shop} ${item.timeSlot} ${item.prName} ${item.customerId}` +
       (item.note ? `<span class="note-tag">${item.note}</span>` : '') +
       `<button class="del" onclick="deleteRecord(${item.id})">✕</button></div>`;
   });
+  html += '</div>' + pagerHtml(list.length);
   lines.push(`${period.label}共 ${list.length} 隻`);
   html += `<div class="memo-total"><span>${period.label}共</span>` +
           `<span><span class="num">${list.length}</span><span class="unit">隻</span></span></div>`;
@@ -277,12 +308,21 @@ function render() {
   memoText = lines.join('\n');
 }
 function showLastWeek() {
+  memoPage = 0;
   memoMonday = new Date(mondayOf(new Date(todayStr())).getTime() - 7*24*60*60*1000);
   lastAddedId = null; render();
   $('memo').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-function backToThisWeek() { searchKeyword = ''; $('searchInput').value = ''; memoMonday = mondayOf(new Date(todayStr())); lastAddedId = null; render(); }
+function backToThisWeek() { memoPage = 0; searchKeyword = ''; $('searchInput').value = ''; memoMonday = mondayOf(new Date(todayStr())); lastAddedId = null; render(); }
+function showPage(page) {
+  $('registerView').style.display = page === 'register' ? '' : 'none';
+  $('memoView').style.display = page === 'memo' ? '' : 'none';
+  $('tabRegister').classList.toggle('active', page === 'register');
+  $('tabMemo').classList.toggle('active', page === 'memo');
+  if (page === 'memo') render();
+}
 function searchRecords() {
+  memoPage = 0;
   searchKeyword = $('searchInput').value.trim();
   lastAddedId = null; render();
   if (searchKeyword) $('memo').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -290,6 +330,14 @@ function searchRecords() {
 function clearSearch() {
   searchKeyword = ''; $('searchInput').value = ''; render();
 }
+function pagerHtml(total) {
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (pages <= 1) return '';
+  return `<div class="pager"><button onclick="changePage(-1)" ${memoPage <= 0 ? 'disabled' : ''}>上一頁</button>` +
+         `<span>${memoPage + 1} / ${pages}</span>` +
+         `<button onclick="changePage(1)" ${memoPage >= pages - 1 ? 'disabled' : ''}>下一頁</button></div>`;
+}
+function changePage(delta) { memoPage += delta; render(); }
 function renderSearch() {
   $('lastWeekBtn').style.display = 'none';
   $('backBtn').style.display = '';
@@ -303,15 +351,22 @@ function renderSearch() {
     .sort((a, b) => a.date.localeCompare(b.date) || Number(a.timeSlot) - Number(b.timeSlot));
   const lines = [`搜尋「${searchKeyword}」`];
   let html = `<div class="memo-range"><span>搜尋「${searchKeyword}」</span><span class="memo-label">預約紀錄</span></div>`;
-  if (!list.length) html += `<div class="memo-empty">找不到「${searchKeyword}」的紀錄。</div>`;
   list.forEach(item => {
     lines.push(shortDate(item.date));
     lines.push(`${item.shop} ${item.timeSlot} ${item.prName} ${item.customerId}${item.note ? ' ' + item.note : ''}`);
+  });
+  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+  memoPage = Math.min(Math.max(memoPage, 0), pages - 1);
+  const pageItems = list.slice(memoPage * PAGE_SIZE, memoPage * PAGE_SIZE + PAGE_SIZE);
+  html += '<div class="memo-list">';
+  if (!list.length) html += `<div class="memo-empty">找不到「${searchKeyword}」的紀錄。</div>`;
+  pageItems.forEach(item => {
     html += `<div class="memo-date">${item.date}</div>`;
     html += `<div class="memo-item">${item.shop} ${item.timeSlot} ${item.prName} ${item.customerId}` +
       (item.note ? `<span class="note-tag">${item.note}</span>` : '') +
       `<button class="del" onclick="deleteRecord(${item.id})">✕</button></div>`;
   });
+  html += '</div>' + pagerHtml(list.length);
   lines.push(`預約紀錄共 ${list.length} 筆`);
   html += `<div class="memo-total"><span>預約紀錄共</span>` +
           `<span><span class="num">${list.length}</span><span class="unit">筆</span></span></div>`;
@@ -320,6 +375,7 @@ function renderSearch() {
 }
 function selectWeek(value) {
   if (!value) return;
+  memoPage = 0;
   memoMonday = new Date(value + 'T00:00:00');
   lastAddedId = null; render();
   $('memo').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -483,13 +539,14 @@ function submitEntry() {
   records.push(record);
   lsSave(); idbPut(record);
   memoMonday = mondayOf(new Date(record.date));
+  memoPage = 999;
   lastAddedId = record.id;
   $('quickInput').value = '';
   $('date').value = todayStr();
   $('msg').textContent = `已登記：${shortDate(record.date)} ${record.shop} ${record.timeSlot} ${record.prName} ${record.customerId}${record.note ? ' ' + record.note : ''}`;
   $('msg').className = 'ok';
   render();
-  $('memo').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  showPage('memo');
 }
 $('quickInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitEntry(); });
 
