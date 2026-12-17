@@ -156,6 +156,7 @@
     <button type="button" class="page-tab active" id="tabRegister" onclick="showPage('register')">登記</button>
     <button type="button" class="page-tab" id="tabMemo" onclick="showPage('memo')">業績表</button>
     <button type="button" class="page-tab" id="tabSalary" onclick="showPage('salary')">薪資</button>
+    <button type="button" class="page-tab" id="tabBackup" onclick="showPage('backup')">備份</button>
   </div>
 
   <div id="registerView">
@@ -218,15 +219,26 @@
     <div class="btn-row">
       <button class="outline-btn" onclick="saveBonus()">確認獎金設定</button>
       <button class="outline-btn" onclick="shareSalaryToLine()">分享到 LINE</button>
+      <button class="outline-btn" onclick="salaryShot()">截圖</button>
     </div>
+    <div id="salaryShotBox" style="display:none;margin-top:14px;text-align:center"><img id="salaryShotImg" style="width:100%;border:1px solid rgba(201,162,39,.5);border-radius:10px" alt="薪資截圖"><div style="font-size:.78rem;color:#a99f83;margin-top:6px">長按圖片儲存</div></div>
     <div class="salary-note">每館獎金先預設 500，有變動改好按「確認獎金設定」。登記時後面加「折500」會從獎金扣掉。</div>
   </div>
 
+  <div id="backupView" style="display:none;margin-top:18px;border:1px solid rgba(201,162,39,.35);border-radius:10px;padding:14px;">
+    <div style="color:#e6c65c;letter-spacing:2px;margin-bottom:8px;">備份 / 還原</div>
+    <div style="font-size:.8rem;color:#a99f83;line-height:1.7;margin-bottom:10px;">備份：按「複製備份」貼到 LINE 或備忘錄存起來。還原：換手機把備份文字貼進來按「還原匯入」。</div>
+    <textarea id="backupText" placeholder="備份文字貼在這裡…" style="width:100%;min-height:70px;box-sizing:border-box;background:#111;border:1px solid rgba(201,162,39,.35);border-radius:8px;color:#ece5d3;padding:10px;font-size:.8rem;"></textarea>
+    <div style="display:flex;gap:8px;margin-top:10px;">
+      <button class="outline-btn" style="flex:1" onclick="makeBackup()">複製備份</button>
+      <button class="outline-btn" style="flex:1" onclick="document.getElementById('backupFile').click()">選備份檔還原</button><input type="file" id="backupFile" accept=".txt" style="display:none" onchange="restoreFromFile(this)">
+    </div>
+  </div>
   <div class="footer">SIN 製作</div>
 </div>
 
 <script>
-let VENUES = ['長春','茶湯會','愛寶','芯苑','潘朵拉','手中情','樂鑽'];
+let VENUES = ['臺姬殿','沐湯會','愛寶','建置中','潘朵拉','手中情','伯爵','大巨蛋'];
 try {
   const savedVenues = JSON.parse(localStorage.getItem('EnjoySalesDB_PWA_venues') || 'null');
   if (Array.isArray(savedVenues) && savedVenues.length) VENUES = savedVenues;
@@ -373,9 +385,11 @@ function showPage(page) {
   $('registerView').style.display = page === 'register' ? '' : 'none';
   $('memoView').style.display = page === 'memo' ? '' : 'none';
   $('salaryView').style.display = page === 'salary' ? '' : 'none';
+  $('backupView').style.display = page === 'backup' ? '' : 'none';
   $('tabRegister').classList.toggle('active', page === 'register');
   $('tabMemo').classList.toggle('active', page === 'memo');
   $('tabSalary').classList.toggle('active', page === 'salary');
+  $('tabBackup').classList.toggle('active', page === 'backup');
   if (page === 'memo') render();
   if (page === 'salary') renderSalary();
 }
@@ -703,6 +717,68 @@ try {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
 } catch (e) {}
+</script>
+<script>
+function makeBackup(){
+  var data={records:records,venues:VENUES,bonus:bonusSettings};
+  var txt=JSON.stringify(data);
+  var el=document.getElementById('backupText');el.value=txt;el.select();
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt);
+  var blob=new Blob([txt],{type:'text/plain'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='業績備份-'+new Date().toISOString().slice(0,10)+'.txt';a.click();alert('備份文字檔已下載，也可以貼到 LINE 存');
+}
+function restoreFromFile(inp){var f=inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){document.getElementById('backupText').value=r.result;restoreBackup();};r.readAsText(f);}
+function restoreBackup(){
+  try{
+    var data=JSON.parse(document.getElementById('backupText').value);
+    if(!data||!Array.isArray(data.records))throw 0;
+    if(!confirm('還原會覆蓋現在的紀錄，確定嗎？'))return;
+    records=data.records;
+    if(data.venues)VENUES=data.venues;
+    if(data.bonus)bonusSettings=data.bonus;
+    lsSave();
+    try{localStorage.setItem('EnjoySalesDB_PWA_venues',JSON.stringify(VENUES));localStorage.setItem('EnjoySalesDB_PWA_bonus',JSON.stringify(bonusSettings));}catch(e){}
+    location.reload();
+  }catch(e){alert('備份文字不正確，請確認有完整貼上');}
+}
+</script>
+<script>
+function salaryShot(){
+  var range=document.getElementById('salaryRange').textContent;
+  var rows=[];
+  document.querySelectorAll('#salaryList .salary-row').forEach(function(r){
+    var venue=r.querySelector('.venue').textContent;
+    var count=parseInt(r.querySelector('.count').textContent)||0;
+    var bonus=r.querySelector('input').value;
+    var sub=r.querySelector('.subtotal').textContent;
+    if(count>0)rows.push([venue,count,bonus,sub]);
+  });
+  var total=document.getElementById('salaryTotal').textContent;
+  var c=document.createElement('canvas');c.width=720;c.height=360+rows.length*64;
+  var x=c.getContext('2d');
+  var g=x.createLinearGradient(0,0,0,c.height);g.addColorStop(0,'#1a1409');g.addColorStop(.5,'#0b0b0b');g.addColorStop(1,'#050505');
+  x.fillStyle=g;x.fillRect(0,0,c.width,c.height);
+  x.strokeStyle='rgba(201,162,39,.75)';x.lineWidth=2;x.strokeRect(20,20,c.width-40,c.height-40);
+  x.strokeStyle='rgba(201,162,39,.25)';x.lineWidth=1;x.strokeRect(30,30,c.width-60,c.height-60);
+  x.textAlign='center';x.fillStyle='#a99f83';x.font='20px sans-serif';
+  x.fillText('B O N U S',360,78);
+  x.fillStyle='#e6c65c';x.font='700 38px "Noto Serif TC",serif';
+  x.fillText('小信家｜獎金明細',360,128);
+  x.fillStyle='#a99f83';x.font='24px sans-serif';x.fillText(range,360,168);
+  var lg=x.createLinearGradient(80,0,640,0);lg.addColorStop(0,'rgba(201,162,39,0)');lg.addColorStop(.5,'#c9a227');lg.addColorStop(1,'rgba(201,162,39,0)');
+  x.fillStyle=lg;x.fillRect(80,192,560,1);
+  rows.forEach(function(r,i){
+    var y=252+i*64;
+    x.textAlign='left';x.fillStyle='#f2ead8';x.font='28px sans-serif';x.fillText(r[0],72,y);
+    x.fillStyle='#a99f83';x.font='24px sans-serif';x.fillText(r[1]+' 隻 × '+r[2],300,y);
+    x.textAlign='right';x.fillStyle='#e6c65c';x.font='700 28px sans-serif';x.fillText(r[3],648,y);
+    x.fillStyle='rgba(201,162,39,.18)';x.fillRect(72,y+22,576,1);
+  });
+  x.textAlign='center';x.fillStyle='#e6c65c';x.font='700 34px "Noto Serif TC",serif';
+  x.fillText('獎金總計  '+total+' 元',360,300+rows.length*64);
+  var img=document.getElementById('salaryShotImg');img.src=c.toDataURL('image/png');
+  document.getElementById('salaryShotBox').style.display='block';
+  img.scrollIntoView({behavior:'smooth'});
+}
 </script>
 </body>
 </html>
