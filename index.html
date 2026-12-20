@@ -200,15 +200,18 @@
   </div>
   <div id="copyDone"></div>
   <div id="gateSyncBox" style="margin-top:14px">
-    <div style="display:flex;gap:6px;align-items:center">
-      <select id="gateSelect" onchange="gateSelectChange()" style="flex:1;box-sizing:border-box;padding:7px 9px;background:#17171b;color:#ece5d3;border:1px solid rgba(201,162,39,.6);border-radius:10px;font-size:13px"></select>
-      <button class="outline-btn" style="padding:6px 14px;font-size:12px;white-space:nowrap" onclick="editGateDetail(document.getElementById('gateSelect').value)">詳細資料</button>
+        <div style="display:flex;gap:6px;margin-top:8px">
+      <input id="gateManualId" type="text" autocomplete="off" placeholder="自己填編號／暱稱" style="flex:1;box-sizing:border-box;padding:7px 9px;background:#17171b;color:#ece5d3;border:1px solid rgba(201,162,39,.6);border-radius:10px;font-size:13px">
+      <button class="outline-btn" style="padding:6px 14px;font-size:12px;white-space:nowrap" onclick="editGateDetail(document.getElementById('gateManualId').value.trim())">詳細資料</button>
     </div>
-    <div id="gateDetailNow" style="font-size:11px;color:#8a7c60;margin-top:6px"></div>
     <div id="gateEditor" style="display:none;margin-top:8px;border:1px solid rgba(201,162,39,.6);border-radius:10px;padding:10px;background:#111">
       <div id="gateEditorTitle" style="font-size:13px;color:#e8c87a;letter-spacing:2px"></div>
       <input id="gateDetailInput" type="text" autocomplete="off" placeholder="王 0900123123" style="box-sizing:border-box;width:100%;margin-top:6px;padding:7px 9px;background:#17171b;color:#ece5d3;border:1px solid rgba(201,162,39,.6);border-radius:10px;font-size:14px">
+      <input id="gatePointsInput" type="text" autocomplete="off" placeholder="自己填：回沖+1／客評+1／朋友消費成功+1" style="box-sizing:border-box;width:100%;margin-top:6px;padding:7px 9px;background:#17171b;color:#ece5d3;border:1px solid rgba(201,162,39,.6);border-radius:10px;font-size:13px">
       <button class="outline-btn" style="width:100%;margin-top:6px;padding:6px" onclick="saveGateDetail()">儲存詳細資料</button>
+    </div>
+    <div style="display:flex;gap:6px;margin-top:8px">
+      <input id="gatePointsQuick" type="text" autocomplete="off" placeholder="自己填：回沖+1／客評+1／朋友消費成功+1" style="flex:1;box-sizing:border-box;padding:7px 9px;background:#17171b;color:#ece5d3;border:1px solid rgba(201,162,39,.6);border-radius:10px;font-size:13px">
     </div>
     <div id="currentCode" style="font-size:11px;color:#8a7c60;margin:12px 0 2px;text-align:center">目前編號 ----</div>
     <div id="vacantCode" style="font-size:11px;color:#c9a45c;margin-bottom:8px;text-align:center"></div>
@@ -802,7 +805,18 @@ function gateCodes(){
   list.forEach(r=>{const v=String(r.customerId||'').trim();if(!v)return;
     if(/^[0-9]+$/.test(v)){const c=v.padStart(4,'0');if(!codes.includes(c))codes.push(c);}
     else if(!names.includes(v))names.push(v);});
+  (typeof sheetCodes!=='undefined'?sheetCodes:[]).forEach(c=>{if(!codes.includes(c))codes.push(c);});
+  (typeof sheetNames!=='undefined'?sheetNames:[]).forEach(n=>{if(!names.includes(n))names.push(n);});
   codes.sort();return{codes,names};
+}
+async function loadGateFromSheet(){
+  try{
+    const res=await fetch(GATE_URL);const data=await res.json();
+    if(data.codes){sheetCodes=data.codes.map(c=>c.code);data.codes.forEach(c=>{if(c.detail)gateDetails[c.code]=c.detail;});}
+    if(data.names)sheetNames=data.names;
+    try{localStorage.setItem('sheetCodes',JSON.stringify(sheetCodes));localStorage.setItem('sheetNames',JSON.stringify(sheetNames));localStorage.setItem('gateDetails',JSON.stringify(gateDetails));}catch(e){}
+    renderGateList();refreshCurrentCode();
+  }catch(e){}
 }
 function refreshCurrentCode(){
   const {codes}=gateCodes();const el=document.getElementById('currentCode');
@@ -824,7 +838,7 @@ function syncGateCodes(){
 }
 setInterval(refreshCurrentCode,1000);refreshCurrentCode();
 
-let gateDetails={};
+let gateDetails={};let gatePoints={};try{gatePoints=JSON.parse(localStorage.getItem('gatePoints')||'{}');}catch(e){}let sheetCodes=[],sheetNames=[];try{sheetCodes=JSON.parse(localStorage.getItem('sheetCodes')||'[]');sheetNames=JSON.parse(localStorage.getItem('sheetNames')||'[]');}catch(e){}
 try{gateDetails=JSON.parse(localStorage.getItem('gateDetails')||'{}');}catch(e){gateDetails={};}
 let gateEditing='';
 function renderGateList(){
@@ -839,14 +853,14 @@ function gateSelectChange(){
   const sel=document.getElementById('gateSelect');const el=document.getElementById('gateDetailNow');if(!sel||!el)return;
   el.textContent=sel.value&&gateDetails[sel.value]?sel.value+'：'+gateDetails[sel.value]:'';
 }
-function editGateDetail(id){
+function editGateDetail(id){if(!id)return;if(/^[0-9]+$/.test(id))id=id.padStart(4,'0');
   gateEditing=id;
   document.getElementById('gateEditor').style.display='block';
   document.getElementById('gateEditorTitle').textContent=id+' 詳細資料';
-  document.getElementById('gateDetailInput').value=gateDetails[id]||'';
+  document.getElementById('gateDetailInput').value=gateDetails[id]||'';document.getElementById('gatePointsInput').value=gatePoints[id]||'';
 }
 function saveGateDetail(){
-  gateDetails[gateEditing]=document.getElementById('gateDetailInput').value.trim();
+  gateDetails[gateEditing]=document.getElementById('gateDetailInput').value.trim();gatePoints[gateEditing]=document.getElementById('gatePointsInput').value.trim();try{localStorage.setItem('gatePoints',JSON.stringify(gatePoints));}catch(e){}
   try{localStorage.setItem('gateDetails',JSON.stringify(gateDetails));}catch(e){}
   document.getElementById('gateEditor').style.display='none';
   document.getElementById('gateSyncMsg').textContent='✓ '+gateEditing+' 詳細資料已儲存，按同步編號送進 B 欄';
@@ -854,10 +868,11 @@ function saveGateDetail(){
 }
 const GATE_URL='https://script.google.com/macros/s/AKfycbwz-spaRpMv6mKIdwHcMB2Th8FjeDyge1e32ByygSH1ZHXdlMZzYdddA5axtjWi_t-A/exec';
 syncGateCodes=async function(){
+  const _mid=document.getElementById('gateManualId').value.trim();const _qp=document.getElementById('gatePointsQuick').value.trim();if(_mid&&_qp){const _id=/^[0-9]+$/.test(_mid)?_mid.padStart(4,'0'):_mid;gatePoints[_id]=_qp;try{localStorage.setItem('gatePoints',JSON.stringify(gatePoints));}catch(e){}}
   const {codes,names}=gateCodes();
   const msg=document.getElementById('gateSyncMsg');msg.textContent='同步中…';
   try{
-    const res=await fetch(GATE_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({codes:codes.map(c=>({code:c,detail:gateDetails[c]||''})),names})});
+    const res=await fetch(GATE_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({codes:Array.from(new Set(codes.concat(Object.keys(gateDetails).filter(k=>/^[0-9]+$/.test(k))))).sort().map(c=>({code:c,detail:gateDetails[c]||'',points:gatePoints[c]||''})),names:Array.from(new Set(names.concat(Object.keys(gateDetails).filter(k=>!/^[0-9]+$/.test(k)))))})});
     const data=await res.json();
     if(data.codes){data.codes.forEach(c=>{if(c.detail)gateDetails[c.code]=c.detail;});try{localStorage.setItem('gateDetails',JSON.stringify(gateDetails));}catch(e){}}
     const el=document.getElementById('currentCode');if(el&&data.maxCode)el.textContent='目前編號 '+data.maxCode;
@@ -865,7 +880,7 @@ syncGateCodes=async function(){
     renderGateList();
   }catch(e){msg.textContent='同步失敗，請確認網路再按一次';}
 };
-setInterval(renderGateList,2000);renderGateList();
+setInterval(renderGateList,2000);renderGateList();loadGateFromSheet();
 </script>
 </body>
 </html>
