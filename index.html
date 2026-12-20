@@ -88,12 +88,15 @@
                 padding-bottom: 9px; border-bottom: 1px solid #3a3122; margin-bottom: 10px; }
   .memo-range .memo-label { font-size: 11px; font-weight: 600; letter-spacing: 3px; color: #8d8674; }
   .memo-date { color: #8d8674; font-size: 12px; letter-spacing: 1px; margin-top: 6px; }
-  .memo-item { position: relative; padding: 1px 30px 1px 0; color: #f5efe0; }
+  .memo-item { position: relative; padding: 1px 62px 1px 0; color: #f5efe0; }
   .memo-item.just-added { background: #241d10; border-radius: 3px; }
   .memo-item .note-tag { color: #e8cf8f; font-size: 13px; margin-left: 6px; }
   .memo-item .del { position: absolute; right: 0; top: 50%; transform: translateY(-50%);
                     background: transparent; color: #a79d86; border: none;
                     font-size: 16px; cursor: pointer; padding: 6px; }
+  .memo-item .edit { position: absolute; right: 30px; top: 50%; transform: translateY(-50%);
+                    background: transparent; color: #e8cf8f; border: none;
+                    font-size: 15px; cursor: pointer; padding: 6px; }
   .pager { display: flex; justify-content: space-between; align-items: center;
            margin-top: 10px; font-size: 13px; color: #a79d86; }
   .pager button { padding: 6px 14px; background: transparent; color: #e8cf8f;
@@ -177,6 +180,7 @@
     <div class="row">
       <input type="date" id="date">
       <button type="button" id="submitBtn" onclick="submitEntry()">確認登記</button>
+      <button type="button" id="cancelEditBtn" onclick="cancelEdit()" style="display:none">取消修改</button>
     </div>
   </div>
 
@@ -384,7 +388,7 @@ function render() {
       `${item.shop} ${item.timeSlot} ${item.prName} ${item.customerId}` +
       (item.note ? `<span class="note-tag">${item.note}</span>` : '') +
       (item.discount ? `<span class="note-tag">折${item.discount}</span>` : '') +
-      `<button class="del" onclick="deleteRecord(${item.id})">✕</button></div>`;
+      `<button class="edit" onclick="editRecord(${item.id})">✎</button><button class="del" onclick="deleteRecord(${item.id})">✕</button></div>`;
   });
   html += '</div>' + pagerHtml(list.length);
   lines.push(`${period.label}共 ${list.length} 隻`);
@@ -559,7 +563,7 @@ function renderSearch() {
     html += `<div class="memo-item">${item.shop} ${item.timeSlot} ${item.prName} ${item.customerId}` +
       (item.note ? `<span class="note-tag">${item.note}</span>` : '') +
       (item.discount ? `<span class="note-tag">折${item.discount}</span>` : '') +
-      `<button class="del" onclick="deleteRecord(${item.id})">✕</button></div>`;
+      `<button class="edit" onclick="editRecord(${item.id})">✎</button><button class="del" onclick="deleteRecord(${item.id})">✕</button></div>`;
   });
   html += '</div>' + pagerHtml(list.length);
   lines.push(`預約紀錄共 ${list.length} 筆`);
@@ -612,6 +616,30 @@ function deleteRecord(id) {
   pendingDeleteId = null;
   records = records.filter(r => r.id !== id);
   lsSave(); idbDelete(id); render();
+}
+let editingId = null;
+function editRecord(id) {
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  editingId = id;
+  showPage('register');
+  $('date').value = r.date;
+  $('quickInput').value = `${r.shop} ${r.timeSlot} ${r.prName} ${r.customerId}` +
+    (r.discount ? ` 折${r.discount}` : '') + (r.note ? ` ${r.note}` : '');
+  $('submitBtn').textContent = '儲存修改';
+  $('cancelEditBtn').style.display = '';
+  $('msg').textContent = '正在修改這筆，改好按「儲存修改」';
+  $('msg').className = 'ok';
+  $('quickInput').focus();
+}
+function cancelEdit() {
+  editingId = null;
+  $('quickInput').value = '';
+  $('date').value = todayStr();
+  $('submitBtn').textContent = '確認登記';
+  $('cancelEditBtn').style.display = 'none';
+  $('msg').textContent = '';
+  showPage('memo');
 }
 function copyMemo() {
   const done = () => { $('copyDone').textContent = '已複製，可以貼到 LINE 了。';
@@ -716,7 +744,7 @@ function preview() {
   if (r.record) {
     const x = r.record;
     const names = r.records.map(rec => rec.prName).join('、');
-    $('msg').textContent = `將登記 ${r.records.length} 隻：${shortDate(x.date)} ${x.shop} ${x.timeSlot} ${names} ${x.customerId}${x.note ? ' ' + x.note : ''}${r.records.reduce((a, rec) => a + (rec.discount || 0), 0) ? ' 折' + r.records.reduce((a, rec) => a + (rec.discount || 0), 0) : ''}`;
+    $('msg').textContent = `${typeof editingId !== 'undefined' && editingId ? '將修改' : '將登記'} ${r.records.length} 隻：${shortDate(x.date)} ${x.shop} ${x.timeSlot} ${names} ${x.customerId}${x.note ? ' ' + x.note : ''}${r.records.reduce((a, rec) => a + (rec.discount || 0), 0) ? ' 折' + r.records.reduce((a, rec) => a + (rec.discount || 0), 0) : ''}`;
     $('msg').className = 'ok';
   } else {
     $('msg').textContent = r.error;
@@ -730,6 +758,27 @@ $('date').addEventListener('change', preview);
 function submitEntry() {
   const r = parseLine($('quickInput').value, $('date').value || todayStr());
   if (!r.record) { preview(); return; }
+  if (editingId) {
+    if (r.records.length > 1) {
+      $('msg').textContent = '修改一次一筆，公關只填一位';
+      $('msg').className = 'err';
+      return;
+    }
+    const idx = records.findIndex(x => x.id === editingId);
+    if (idx >= 0) {
+      records[idx] = Object.assign({}, r.record, { id: editingId });
+      lsSave(); idbPut(records[idx]);
+      lastAddedId = editingId;
+      memoMonday = mondayOf(new Date(r.record.date));
+    }
+    editingId = null;
+    $('quickInput').value = '';
+    $('date').value = todayStr();
+    $('submitBtn').textContent = '確認登記';
+    $('cancelEditBtn').style.display = 'none';
+    showPage('memo');
+    return;
+  }
   const record = r.record;
   r.records.forEach((rec, i) => {
     rec.id = Date.now() + i;
