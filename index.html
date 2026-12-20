@@ -836,7 +836,7 @@ function syncGateCodes(){
   const {codes,names}=gateCodes();refreshCurrentCode();
   document.getElementById('gateSyncMsg').textContent='預覽：將同步 A欄 '+codes.length+' 個編號、B欄 '+names.length+' 個客稱（正式版等試算表連結）';
 }
-setInterval(refreshCurrentCode,1000);refreshCurrentCode();
+setInterval(refreshCurrentCode,1000);
 
 let gateDetails={};let gatePoints={};try{gatePoints=JSON.parse(localStorage.getItem('gatePoints')||'{}');}catch(e){}let sheetCodes=[],sheetNames=[];try{sheetCodes=JSON.parse(localStorage.getItem('sheetCodes')||'[]');sheetNames=JSON.parse(localStorage.getItem('sheetNames')||'[]');}catch(e){}
 try{gateDetails=JSON.parse(localStorage.getItem('gateDetails')||'{}');}catch(e){gateDetails={};}
