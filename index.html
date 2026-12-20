@@ -211,11 +211,11 @@
     <div id="gateEditor" style="display:none;margin-top:8px;border:1px solid rgba(201,162,39,.6);border-radius:10px;padding:10px;background:#111">
       <div id="gateEditorTitle" style="font-size:13px;color:#e8c87a;letter-spacing:2px"></div>
       <input id="gateDetailInput" type="text" autocomplete="off" placeholder="王 0900123123" style="box-sizing:border-box;width:100%;margin-top:6px;padding:7px 9px;background:#17171b;color:#ece5d3;border:1px solid rgba(201,162,39,.6);border-radius:10px;font-size:14px">
-      <input id="gatePointsInput" type="text" autocomplete="off" placeholder="自己填：12/20 回沖+1／12/21 客評+1" style="box-sizing:border-box;width:100%;margin-top:6px;padding:7px 9px;background:#17171b;color:#ece5d3;border:1px solid rgba(201,162,39,.6);border-radius:10px;font-size:13px">
+      <input id="gatePointsInput" type="text" autocomplete="off" placeholder="自己填：12/20回沖+1-12/21客評+1" style="box-sizing:border-box;width:100%;margin-top:6px;padding:7px 9px;background:#17171b;color:#ece5d3;border:1px solid rgba(201,162,39,.6);border-radius:10px;font-size:13px">
       <button class="outline-btn" style="width:100%;margin-top:6px;padding:6px" onclick="saveGateDetail()">儲存詳細資料</button>
     </div>
     <div style="display:flex;gap:6px;margin-top:8px">
-      <input id="gatePointsQuick" type="text" autocomplete="off" placeholder="自己填：12/20 回沖+1／12/21 客評+1" style="flex:1;box-sizing:border-box;padding:7px 9px;background:#17171b;color:#ece5d3;border:1px solid rgba(201,162,39,.6);border-radius:10px;font-size:13px">
+      <input id="gatePointsQuick" type="text" autocomplete="off" placeholder="自己填：12/20回沖+1-12/21客評+1" style="flex:1;box-sizing:border-box;padding:7px 9px;background:#17171b;color:#ece5d3;border:1px solid rgba(201,162,39,.6);border-radius:10px;font-size:13px">
     </div>
     <div id="currentCode" style="font-size:11px;color:#8a7c60;margin:12px 0 2px;text-align:center">目前編號 ----</div>
     <div id="vacantCode" style="font-size:11px;color:#c9a45c;margin-bottom:8px;text-align:center"></div>
@@ -368,15 +368,36 @@ function pointsTotal(text) {
   while ((m = re.exec(t)) !== null) sum += Number(m[1]);
   return sum;
 }
+function pointsTotalFor(text, pid, list) {
+  let t = String(text || '');
+  const zeroIdx = t.lastIndexOf('歸0');
+  if (zeroIdx >= 0) t = t.slice(zeroIdx + 2);
+  let sum = 0;
+  t.split(/(?:／|\n|-(?=\d{1,2}\/))/).map(x=>x.trim()).filter(Boolean).forEach(r=>{
+    const m = r.match(/\+(\d+)/);
+    if (!m) return;
+    const amt = Number(m[1]);
+    const dm = r.match(/^(\d{1,2})\/(\d{1,2})/);
+    if (amt === 1 && r.includes('友') && dm && list) {
+      const d = Number(dm[1]) + '/' + Number(dm[2]);
+      const cnt = list.filter(x=>x.customerId===pid && shortDate(x.date)===d).length;
+      sum += Math.max(cnt, 1);
+    } else {
+      sum += amt;
+    }
+  });
+  return sum;
+}
 function pointsTag(item) {
   if (typeof gatePoints === 'undefined') return '';
   const customerId = item.customerId;
   const id = /^[0-9]+$/.test(String(customerId).trim()) ? String(customerId).trim().padStart(4,'0') : String(customerId).trim();
   const pts = gatePoints[id] || '';
   if (!pts) return '';
-  const reasons = pts.split(/[／\/\n]/).map(x=>x.trim()).filter(Boolean);
+  const reasons = pts.split(/(?:／|\n|-(?=\d{1,2}\/))/).map(x=>x.trim()).filter(Boolean);
   const d = shortDate(item.date);
-  const matched = reasons.filter(r=>r.startsWith(d+' ')||r.startsWith(d+'　'));
+  let matched = reasons.filter(r=>(r.startsWith(d+' ')||r.startsWith(d+'　')||r.startsWith(d))&&r.includes(item.prName));
+  if (!matched.length) matched = reasons.filter(r=>r.startsWith(d+' ')||r.startsWith(d+'　')||r.startsWith(d));
   const show = matched.length ? Array.from(new Set(matched)).join('／') : pts;
   const esc = show.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   return `<span class="note-tag">${esc}</span>`;
@@ -559,16 +580,26 @@ function renderSearch() {
     || list.some(r => r.customerId === _pid);
   if (_isCustomer) {
     const _esc = _pts.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    const _reasons = _pts ? _esc.split(/[／\/\n]/).map(x=>x.trim()).filter(Boolean) : [];
+    const _rawReasons = _pts ? _pts.split(/(?:／|\n|-(?=\d{1,2}\/))/).map(x=>x.trim()).filter(Boolean) : [];
+    const _reasons = [];
+    _rawReasons.forEach(r=>{
+      const dm = r.match(/^(\d{1,2})\/(\d{1,2})/);
+      const matched = (dm && r.includes('友') && /\+1$/.test(r))
+        ? list.filter(x=>x.customerId===_pid && shortDate(x.date)===(Number(dm[1])+'/'+Number(dm[2])) && !r.includes(x.prName))
+        : [];
+      if (matched.length > 1) matched.forEach(x=>_reasons.push(r.replace(/^(\d{1,2}\/\d{1,2})/, '$1'+x.prName)));
+      else _reasons.push(r);
+    });
+    const _escReasons = _reasons.map(r=>r.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'));
     html += `<div style="margin:8px 0;padding:10px 12px;border:1px solid rgba(201,162,39,.6);border-radius:10px;background:#111">`
-      + `<div style="color:#a68d55;font-size:11px;letter-spacing:3px;margin-bottom:6px">${_pid} 累積點數${_pts ? '　共 ' + pointsTotal(_pts) + ' 點' : ''}</div>`
-      + (_reasons.length
-          ? _reasons.map(r=>`<div style="color:#e8c87a;font-size:14px;letter-spacing:1px;line-height:1.7">${r}</div>`).join('')
+      + `<div style="color:#a68d55;font-size:11px;letter-spacing:3px;margin-bottom:6px">${_pid} 累積點數${_pts ? '　共 ' + pointsTotalFor(_pts,_pid,list) + ' 點' : ''}</div>`
+      + (_escReasons.length
+          ? _escReasons.map(r=>`<div style="color:#e8c87a;font-size:14px;letter-spacing:1px;line-height:1.7">${r}</div>`).join('')
           : `<div style="color:#8a7c60;font-size:14px">尚無點數</div>`)
       + `</div>`
       + `<div style="color:#a68d55;font-size:11px;letter-spacing:3px;margin:12px 0 4px">消費明細</div>`;
     lines.push(`${_pid} 累積點數：`);
-    if (_reasons.length) _pts.split(/[／\/\n]/).map(x=>x.trim()).filter(Boolean).forEach(r=>lines.push(r));
+    if (_reasons.length) _reasons.forEach(r=>lines.push(r));
     else lines.push('尚無點數');
     lines.push('消費明細：');
   }
@@ -907,8 +938,8 @@ function gateCodes(){
 async function loadGateFromSheet(){
   try{
     const res=await fetch(GATE_URL);const data=await res.json();
-    if(data.codes){sheetCodes=data.codes.map(c=>c.code);data.codes.forEach(c=>{if(c.detail)gateDetails[c.code]=c.detail;if(c.points)gatePoints[c.code]=c.points;else if(!gateDirty.includes(c.code))delete gatePoints[c.code];});}
-    if(data.names)sheetNames=data.names;if(data.prevYear){try{localStorage.setItem('gatePrevYear',String(data.prevYear));localStorage.setItem('gatePrevPoints',JSON.stringify(Object.assign({},data.prevCodePoints||{},data.prevNamePoints||{})));}catch(e){}}if(data.namePoints){Object.keys(data.namePoints).forEach(n=>{if(data.namePoints[n])gatePoints[n]=data.namePoints[n];});(data.names||[]).forEach(n=>{if(!data.namePoints[n]&&!gateDirty.includes(n))delete gatePoints[n];});}
+    if(data.codes){sheetCodes=data.codes.map(c=>c.code);data.codes.forEach(c=>{if(c.detail)gateDetails[c.code]=c.detail;if(c.points&&/[+/]/.test(c.points))gatePoints[c.code]=c.points;else if(c.points&&!gatePoints[c.code])gatePoints[c.code]='+'+c.points;else if(!c.points&&!gateDirty.includes(c.code))delete gatePoints[c.code];});}
+    if(data.names)sheetNames=data.names;if(data.prevYear){try{localStorage.setItem('gatePrevYear',String(data.prevYear));localStorage.setItem('gatePrevPoints',JSON.stringify(Object.assign({},data.prevCodePoints||{},data.prevNamePoints||{})));}catch(e){}}if(data.namePoints){Object.keys(data.namePoints).forEach(n=>{const v=data.namePoints[n];if(v&&/[+/]/.test(v))gatePoints[n]=v;else if(v&&!gatePoints[n])gatePoints[n]='+'+v;});(data.names||[]).forEach(n=>{if(!data.namePoints[n]&&!gateDirty.includes(n))delete gatePoints[n];});}
     if(gateSyncedCodes===null)gateSyncedCodes=sheetCodes.slice();
     else sheetCodes.forEach(c=>{if(!gateSyncedCodes.includes(c))gateSyncedCodes.push(c);});
     if(gateSyncedNames===null)gateSyncedNames=sheetNames.slice();
@@ -998,10 +1029,10 @@ syncGateCodes=async function(){
       .filter(c=>!syncedCodes.includes(c)||gateDirty.includes(c)||c===forceId).sort();
     const sendNames=Array.from(new Set(names.concat(Object.keys(gateDetails).filter(k=>!/^[0-9]+$/.test(k))).concat(forceId&&!/^[0-9]+$/.test(forceId)?[forceId]:[])))
       .filter(n=>!syncedNames.includes(n)||gateDirty.includes(n)||n===forceId);
-    const res=await fetch(GATE_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({codes:sendCodes.map(c=>({code:c,detail:gateDetails[c]||'',points:gatePoints[c]||''})),names:sendNames.map(n=>({name:n,points:gatePoints[n]||''}))})});
+    const res=await fetch(GATE_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({codes:sendCodes.map(c=>({code:c,detail:gateDetails[c]||'',points:gatePoints[c]||'',total:pointsTotalFor(gatePoints[c]||'',c,records)})),names:sendNames.map(n=>({name:n,points:gatePoints[n]||'',total:pointsTotalFor(gatePoints[n]||'',n,records)}))})});
     const data=await res.json();
-    if(data.codes){sheetCodes=data.codes.map(c=>c.code);data.codes.forEach(c=>{if(c.detail)gateDetails[c.code]=c.detail;if(c.points)gatePoints[c.code]=c.points;else if(!gateDirty.includes(c.code))delete gatePoints[c.code];});}
-    if(data.names)sheetNames=data.names;if(data.prevYear){try{localStorage.setItem('gatePrevYear',String(data.prevYear));localStorage.setItem('gatePrevPoints',JSON.stringify(Object.assign({},data.prevCodePoints||{},data.prevNamePoints||{})));}catch(e){}}if(data.namePoints){Object.keys(data.namePoints).forEach(n=>{if(data.namePoints[n])gatePoints[n]=data.namePoints[n];});(data.names||[]).forEach(n=>{if(!data.namePoints[n]&&!gateDirty.includes(n))delete gatePoints[n];});}
+    if(data.codes){sheetCodes=data.codes.map(c=>c.code);data.codes.forEach(c=>{if(c.detail)gateDetails[c.code]=c.detail;if(c.points&&/[+/]/.test(c.points))gatePoints[c.code]=c.points;else if(c.points&&!gatePoints[c.code])gatePoints[c.code]='+'+c.points;else if(!c.points&&!gateDirty.includes(c.code))delete gatePoints[c.code];});}
+    if(data.names)sheetNames=data.names;if(data.prevYear){try{localStorage.setItem('gatePrevYear',String(data.prevYear));localStorage.setItem('gatePrevPoints',JSON.stringify(Object.assign({},data.prevCodePoints||{},data.prevNamePoints||{})));}catch(e){}}if(data.namePoints){Object.keys(data.namePoints).forEach(n=>{const v=data.namePoints[n];if(v&&/[+/]/.test(v))gatePoints[n]=v;else if(v&&!gatePoints[n])gatePoints[n]='+'+v;});(data.names||[]).forEach(n=>{if(!data.namePoints[n]&&!gateDirty.includes(n))delete gatePoints[n];});}
     gateSyncedCodes=Array.from(new Set(syncedCodes.concat(sendCodes).concat(sheetCodes)));
     gateSyncedNames=Array.from(new Set(syncedNames.concat(sendNames).concat(sheetNames)));
     gateDirty=gateDirty.filter(id=>!sendCodes.includes(id)&&!sendNames.includes(id));
