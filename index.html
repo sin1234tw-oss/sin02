@@ -1025,10 +1025,10 @@ syncGateCodes=async function(){
     if(!gateSheetLoaded)await loadGateFromSheet();
     const {codes,names}=gateCodes();
     const syncedCodes=gateSyncedCodes||[],syncedNames=gateSyncedNames||[];
-    const sendCodes=Array.from(new Set(codes.concat(Object.keys(gateDetails).filter(k=>/^[0-9]+$/.test(k))).concat(forceId&&/^[0-9]+$/.test(forceId)?[forceId]:[])))
-      .filter(c=>!syncedCodes.includes(c)||gateDirty.includes(c)||c===forceId).sort();
-    const sendNames=Array.from(new Set(names.concat(Object.keys(gateDetails).filter(k=>!/^[0-9]+$/.test(k))).concat(forceId&&!/^[0-9]+$/.test(forceId)?[forceId]:[])))
-      .filter(n=>!syncedNames.includes(n)||gateDirty.includes(n)||n===forceId);
+    const sendCodes=Array.from(new Set(codes.concat(Object.keys(gateDetails).filter(k=>/^[0-9]+$/.test(k))).concat(Object.keys(gatePoints).filter(k=>/^[0-9]+$/.test(k)&&gatePoints[k])).concat(forceId&&/^[0-9]+$/.test(forceId)?[forceId]:[])))
+      .filter(c=>!syncedCodes.includes(c)||gateDirty.includes(c)||c===forceId||!!gatePoints[c]).sort();
+    const sendNames=Array.from(new Set(names.concat(Object.keys(gateDetails).filter(k=>!/^[0-9]+$/.test(k))).concat(Object.keys(gatePoints).filter(k=>!/^[0-9]+$/.test(k)&&gatePoints[k])).concat(forceId&&!/^[0-9]+$/.test(forceId)?[forceId]:[])))
+      .filter(n=>!syncedNames.includes(n)||gateDirty.includes(n)||n===forceId||!!gatePoints[n]);
     const res=await fetch(GATE_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({codes:sendCodes.map(c=>({code:c,detail:gateDetails[c]||'',points:gatePoints[c]||'',total:pointsTotalFor(gatePoints[c]||'',c,records)})),names:sendNames.map(n=>({name:n,points:gatePoints[n]||'',total:pointsTotalFor(gatePoints[n]||'',n,records)}))})});
     const data=await res.json();
     if(data.codes){sheetCodes=data.codes.map(c=>c.code);data.codes.forEach(c=>{if(c.detail)gateDetails[c.code]=c.detail;if(c.points&&/[+/]/.test(c.points))gatePoints[c.code]=c.points;else if(c.points&&!gatePoints[c.code])gatePoints[c.code]='+'+c.points;else if(!c.points&&!gateDirty.includes(c.code))delete gatePoints[c.code];});}
