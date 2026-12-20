@@ -868,7 +868,7 @@ function saveGateDetail(){
 }
 const GATE_URL='https://script.google.com/macros/s/AKfycbwz-spaRpMv6mKIdwHcMB2Th8FjeDyge1e32ByygSH1ZHXdlMZzYdddA5axtjWi_t-A/exec';
 syncGateCodes=async function(){
-  const _mid=document.getElementById('gateManualId').value.trim();const _qp=document.getElementById('gatePointsQuick').value.trim();if(_mid&&_qp){const _id=/^[0-9]+$/.test(_mid)?_mid.padStart(4,'0'):_mid;gatePoints[_id]=_qp;try{localStorage.setItem('gatePoints',JSON.stringify(gatePoints));}catch(e){}}
+  const _mid=(document.getElementById('gateManualId')||{}).value?.trim()||'';const _qp=(document.getElementById('gatePointsQuick')||{}).value?.trim()||'';const _m=document.getElementById('gateSyncMsg');if(_m)_m.textContent='同步中…';if(_mid&&_qp){const _id=/^[0-9]+$/.test(_mid)?_mid.padStart(4,'0'):_mid;gatePoints[_id]=_qp;try{localStorage.setItem('gatePoints',JSON.stringify(gatePoints));}catch(e){}}
   const {codes,names}=gateCodes();
   const msg=document.getElementById('gateSyncMsg');msg.textContent='同步中…';
   try{
