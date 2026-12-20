@@ -359,6 +359,28 @@ function memoPeriod() {
     test: s => s >= toStr(memoMonday) && s <= toStr(sun)
   };
 }
+function pointsTotal(text) {
+  let t = String(text || '');
+  const zeroIdx = t.lastIndexOf('歸0');
+  if (zeroIdx >= 0) t = t.slice(zeroIdx + 2);
+  let sum = 0;
+  const re = /\+(\d+)/g; let m;
+  while ((m = re.exec(t)) !== null) sum += Number(m[1]);
+  return sum;
+}
+function pointsTag(item) {
+  if (typeof gatePoints === 'undefined') return '';
+  const customerId = item.customerId;
+  const id = /^[0-9]+$/.test(String(customerId).trim()) ? String(customerId).trim().padStart(4,'0') : String(customerId).trim();
+  const pts = gatePoints[id] || '';
+  if (!pts) return '';
+  const reasons = pts.split(/[／\/\n]/).map(x=>x.trim()).filter(Boolean);
+  const d = shortDate(item.date);
+  const matched = reasons.filter(r=>r.startsWith(d+' ')||r.startsWith(d+'　'));
+  const show = matched.length ? Array.from(new Set(matched)).join('／') : pts;
+  const esc = show.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return `<span class="note-tag">${esc}</span>`;
+}
 function render() {
   if (searchKeyword) { renderSearch(); return; }
   const period = memoPeriod();
@@ -388,6 +410,7 @@ function render() {
       `${item.shop} ${item.timeSlot} ${item.prName} ${item.customerId}` +
       (item.note ? `<span class="note-tag">${item.note}</span>` : '') +
       (item.discount ? `<span class="note-tag">折${item.discount}</span>` : '') +
+      pointsTag(item) +
       `<button class="edit" onclick="editRecord(${item.id})">✎</button><button class="del" onclick="deleteRecord(${item.id})">✕</button></div>`;
   });
   html += '</div>' + pagerHtml(list.length);
@@ -538,7 +561,7 @@ function renderSearch() {
     const _esc = _pts.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const _reasons = _pts ? _esc.split(/[／\/\n]/).map(x=>x.trim()).filter(Boolean) : [];
     html += `<div style="margin:8px 0;padding:10px 12px;border:1px solid rgba(201,162,39,.6);border-radius:10px;background:#111">`
-      + `<div style="color:#a68d55;font-size:11px;letter-spacing:3px;margin-bottom:6px">${_pid} 累積點數</div>`
+      + `<div style="color:#a68d55;font-size:11px;letter-spacing:3px;margin-bottom:6px">${_pid} 累積點數${_pts ? '　共 ' + pointsTotal(_pts) + ' 點' : ''}</div>`
       + (_reasons.length
           ? _reasons.map(r=>`<div style="color:#e8c87a;font-size:14px;letter-spacing:1px;line-height:1.7">${r}</div>`).join('')
           : `<div style="color:#8a7c60;font-size:14px">尚無點數</div>`)
@@ -563,6 +586,7 @@ function renderSearch() {
     html += `<div class="memo-item">${item.shop} ${item.timeSlot} ${item.prName} ${item.customerId}` +
       (item.note ? `<span class="note-tag">${item.note}</span>` : '') +
       (item.discount ? `<span class="note-tag">折${item.discount}</span>` : '') +
+      pointsTag(item) +
       `<button class="edit" onclick="editRecord(${item.id})">✎</button><button class="del" onclick="deleteRecord(${item.id})">✕</button></div>`;
   });
   html += '</div>' + pagerHtml(list.length);
@@ -883,15 +907,15 @@ function gateCodes(){
 async function loadGateFromSheet(){
   try{
     const res=await fetch(GATE_URL);const data=await res.json();
-    if(data.codes){sheetCodes=data.codes.map(c=>c.code);data.codes.forEach(c=>{if(c.detail)gateDetails[c.code]=c.detail;if(c.points)gatePoints[c.code]=c.points;});}
-    if(data.names)sheetNames=data.names;if(data.namePoints)Object.keys(data.namePoints).forEach(n=>{if(data.namePoints[n])gatePoints[n]=data.namePoints[n];});
+    if(data.codes){sheetCodes=data.codes.map(c=>c.code);data.codes.forEach(c=>{if(c.detail)gateDetails[c.code]=c.detail;if(c.points)gatePoints[c.code]=c.points;else if(!gateDirty.includes(c.code))delete gatePoints[c.code];});}
+    if(data.names)sheetNames=data.names;if(data.prevYear){try{localStorage.setItem('gatePrevYear',String(data.prevYear));localStorage.setItem('gatePrevPoints',JSON.stringify(Object.assign({},data.prevCodePoints||{},data.prevNamePoints||{})));}catch(e){}}if(data.namePoints){Object.keys(data.namePoints).forEach(n=>{if(data.namePoints[n])gatePoints[n]=data.namePoints[n];});(data.names||[]).forEach(n=>{if(!data.namePoints[n]&&!gateDirty.includes(n))delete gatePoints[n];});}
     if(gateSyncedCodes===null)gateSyncedCodes=sheetCodes.slice();
     else sheetCodes.forEach(c=>{if(!gateSyncedCodes.includes(c))gateSyncedCodes.push(c);});
     if(gateSyncedNames===null)gateSyncedNames=sheetNames.slice();
     else sheetNames.forEach(n=>{if(!gateSyncedNames.includes(n))gateSyncedNames.push(n);});
     gateSheetLoaded=true;
     try{localStorage.setItem('sheetCodes',JSON.stringify(sheetCodes));localStorage.setItem('sheetNames',JSON.stringify(sheetNames));localStorage.setItem('gateDetails',JSON.stringify(gateDetails));localStorage.setItem('gatePoints',JSON.stringify(gatePoints));localStorage.setItem('gateSyncedCodes',JSON.stringify(gateSyncedCodes));localStorage.setItem('gateSyncedNames',JSON.stringify(gateSyncedNames));}catch(e){}
-    renderGateList();refreshCurrentCode();
+    renderGateList();refreshCurrentCode();if(typeof render==='function')render();
   }catch(e){}
 }
 function refreshCurrentCode(){
@@ -955,7 +979,9 @@ const GATE_URL='https://script.google.com/macros/s/AKfycbwz-spaRpMv6mKIdwHcMB2Th
 syncGateCodes=async function(){
   const _mid=(document.getElementById('gateManualId')||{}).value?.trim()||'';
   const _qp=(document.getElementById('gatePointsQuick')||{}).value?.trim()||'';
-  const msg=document.getElementById('gateSyncMsg');msg.textContent='同步中…';
+  const msg=document.getElementById('gateSyncMsg');
+  if(_qp&&!_mid&&!gateEditing){msg.textContent='點數還沒送：先在上面填編號／暱稱，再按同步編號';return;}
+  msg.textContent='同步中…';
   const forceId=_mid?(/^[0-9]+$/.test(_mid)?_mid.padStart(4,'0'):_mid):'';
   if(gateEditing&&document.getElementById('gateEditor').style.display!=='none'){
     gateDetails[gateEditing]=document.getElementById('gateDetailInput').value.trim();
@@ -974,8 +1000,8 @@ syncGateCodes=async function(){
       .filter(n=>!syncedNames.includes(n)||gateDirty.includes(n)||n===forceId);
     const res=await fetch(GATE_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({codes:sendCodes.map(c=>({code:c,detail:gateDetails[c]||'',points:gatePoints[c]||''})),names:sendNames.map(n=>({name:n,points:gatePoints[n]||''}))})});
     const data=await res.json();
-    if(data.codes){sheetCodes=data.codes.map(c=>c.code);data.codes.forEach(c=>{if(c.detail)gateDetails[c.code]=c.detail;if(c.points)gatePoints[c.code]=c.points;});}
-    if(data.names)sheetNames=data.names;if(data.namePoints)Object.keys(data.namePoints).forEach(n=>{if(data.namePoints[n])gatePoints[n]=data.namePoints[n];});
+    if(data.codes){sheetCodes=data.codes.map(c=>c.code);data.codes.forEach(c=>{if(c.detail)gateDetails[c.code]=c.detail;if(c.points)gatePoints[c.code]=c.points;else if(!gateDirty.includes(c.code))delete gatePoints[c.code];});}
+    if(data.names)sheetNames=data.names;if(data.prevYear){try{localStorage.setItem('gatePrevYear',String(data.prevYear));localStorage.setItem('gatePrevPoints',JSON.stringify(Object.assign({},data.prevCodePoints||{},data.prevNamePoints||{})));}catch(e){}}if(data.namePoints){Object.keys(data.namePoints).forEach(n=>{if(data.namePoints[n])gatePoints[n]=data.namePoints[n];});(data.names||[]).forEach(n=>{if(!data.namePoints[n]&&!gateDirty.includes(n))delete gatePoints[n];});}
     gateSyncedCodes=Array.from(new Set(syncedCodes.concat(sendCodes).concat(sheetCodes)));
     gateSyncedNames=Array.from(new Set(syncedNames.concat(sendNames).concat(sheetNames)));
     gateDirty=gateDirty.filter(id=>!sendCodes.includes(id)&&!sendNames.includes(id));
@@ -983,7 +1009,7 @@ syncGateCodes=async function(){
     try{localStorage.setItem('sheetCodes',JSON.stringify(sheetCodes));localStorage.setItem('sheetNames',JSON.stringify(sheetNames));localStorage.setItem('gateDetails',JSON.stringify(gateDetails));localStorage.setItem('gatePoints',JSON.stringify(gatePoints));localStorage.setItem('gateSyncedCodes',JSON.stringify(gateSyncedCodes));localStorage.setItem('gateSyncedNames',JSON.stringify(gateSyncedNames));localStorage.setItem('gateDirty',JSON.stringify(gateDirty));}catch(e){}
     const el=document.getElementById('currentCode');if(el&&data.maxCode)el.textContent='目前編號 '+data.maxCode;
     msg.textContent='✓ 已同步，目前編號 '+(data.maxCode||'----')+(forceId?'，'+forceId+' 點數：'+(gatePoints[forceId]||'（空）'):'');
-    renderGateList();refreshCurrentCode();
+    renderGateList();refreshCurrentCode();render();
   }catch(e){msg.textContent='同步失敗，請確認網路再按一次';}
 };
 setInterval(renderGateList,2000);renderGateList();loadGateFromSheet();
