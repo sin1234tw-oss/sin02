@@ -812,9 +812,14 @@ function gateCodes(){
 async function loadGateFromSheet(){
   try{
     const res=await fetch(GATE_URL);const data=await res.json();
-    if(data.codes){sheetCodes=data.codes.map(c=>c.code);data.codes.forEach(c=>{if(c.detail)gateDetails[c.code]=c.detail;});}
+    if(data.codes){sheetCodes=data.codes.map(c=>c.code);data.codes.forEach(c=>{if(c.detail)gateDetails[c.code]=c.detail;if(c.points)gatePoints[c.code]=c.points;});}
     if(data.names)sheetNames=data.names;
-    try{localStorage.setItem('sheetCodes',JSON.stringify(sheetCodes));localStorage.setItem('sheetNames',JSON.stringify(sheetNames));localStorage.setItem('gateDetails',JSON.stringify(gateDetails));}catch(e){}
+    if(gateSyncedCodes===null)gateSyncedCodes=sheetCodes.slice();
+    else sheetCodes.forEach(c=>{if(!gateSyncedCodes.includes(c))gateSyncedCodes.push(c);});
+    if(gateSyncedNames===null)gateSyncedNames=sheetNames.slice();
+    else sheetNames.forEach(n=>{if(!gateSyncedNames.includes(n))gateSyncedNames.push(n);});
+    gateSheetLoaded=true;
+    try{localStorage.setItem('sheetCodes',JSON.stringify(sheetCodes));localStorage.setItem('sheetNames',JSON.stringify(sheetNames));localStorage.setItem('gateDetails',JSON.stringify(gateDetails));localStorage.setItem('gatePoints',JSON.stringify(gatePoints));localStorage.setItem('gateSyncedCodes',JSON.stringify(gateSyncedCodes));localStorage.setItem('gateSyncedNames',JSON.stringify(gateSyncedNames));}catch(e){}
     renderGateList();refreshCurrentCode();
   }catch(e){}
 }
@@ -840,6 +845,10 @@ setInterval(refreshCurrentCode,1000);
 
 let gateDetails={};let gatePoints={};try{gatePoints=JSON.parse(localStorage.getItem('gatePoints')||'{}');}catch(e){}let sheetCodes=[],sheetNames=[];try{sheetCodes=JSON.parse(localStorage.getItem('sheetCodes')||'[]');sheetNames=JSON.parse(localStorage.getItem('sheetNames')||'[]');}catch(e){}
 try{gateDetails=JSON.parse(localStorage.getItem('gateDetails')||'{}');}catch(e){gateDetails={};}
+let gateSyncedCodes=null,gateSyncedNames=null,gateDirty=[],gateSheetLoaded=false;
+try{const _sc=localStorage.getItem('gateSyncedCodes');if(_sc!==null)gateSyncedCodes=JSON.parse(_sc);}catch(e){}
+try{const _sn=localStorage.getItem('gateSyncedNames');if(_sn!==null)gateSyncedNames=JSON.parse(_sn);}catch(e){}
+try{gateDirty=JSON.parse(localStorage.getItem('gateDirty')||'[]');}catch(e){gateDirty=[];}
 let gateEditing='';
 function renderGateList(){
   const {codes,names}=gateCodes();const sel=document.getElementById('gateSelect');if(!sel)return;
@@ -860,7 +869,7 @@ function editGateDetail(id){if(!id)return;if(/^[0-9]+$/.test(id))id=id.padStart(
   document.getElementById('gateDetailInput').value=gateDetails[id]||'';document.getElementById('gatePointsInput').value=gatePoints[id]||'';
 }
 function saveGateDetail(){
-  gateDetails[gateEditing]=document.getElementById('gateDetailInput').value.trim();gatePoints[gateEditing]=document.getElementById('gatePointsInput').value.trim();try{localStorage.setItem('gatePoints',JSON.stringify(gatePoints));}catch(e){}
+  gateDetails[gateEditing]=document.getElementById('gateDetailInput').value.trim();gatePoints[gateEditing]=document.getElementById('gatePointsInput').value.trim();if(!gateDirty.includes(gateEditing))gateDirty.push(gateEditing);try{localStorage.setItem('gatePoints',JSON.stringify(gatePoints));localStorage.setItem('gateDirty',JSON.stringify(gateDirty));}catch(e){}
   try{localStorage.setItem('gateDetails',JSON.stringify(gateDetails));}catch(e){}
   document.getElementById('gateEditor').style.display='none';
   document.getElementById('gateSyncMsg').textContent='✓ '+gateEditing+' 詳細資料已儲存，按同步編號送進 B 欄';
@@ -868,16 +877,31 @@ function saveGateDetail(){
 }
 const GATE_URL='https://script.google.com/macros/s/AKfycbwz-spaRpMv6mKIdwHcMB2Th8FjeDyge1e32ByygSH1ZHXdlMZzYdddA5axtjWi_t-A/exec';
 syncGateCodes=async function(){
-  const _mid=(document.getElementById('gateManualId')||{}).value?.trim()||'';const _qp=(document.getElementById('gatePointsQuick')||{}).value?.trim()||'';const _m=document.getElementById('gateSyncMsg');if(_m)_m.textContent='同步中…';if(_mid&&_qp){const _id=/^[0-9]+$/.test(_mid)?_mid.padStart(4,'0'):_mid;gatePoints[_id]=_qp;try{localStorage.setItem('gatePoints',JSON.stringify(gatePoints));}catch(e){}}
-  const {codes,names}=gateCodes();
+  const _mid=(document.getElementById('gateManualId')||{}).value?.trim()||'';
+  const _qp=(document.getElementById('gatePointsQuick')||{}).value?.trim()||'';
   const msg=document.getElementById('gateSyncMsg');msg.textContent='同步中…';
+  const forceId=_mid?(/^[0-9]+$/.test(_mid)?_mid.padStart(4,'0'):_mid):'';
+  if(forceId&&_qp){gatePoints[forceId]=_qp;if(!gateDirty.includes(forceId))gateDirty.push(forceId);try{localStorage.setItem('gatePoints',JSON.stringify(gatePoints));localStorage.setItem('gateDirty',JSON.stringify(gateDirty));}catch(e){}}
   try{
-    const res=await fetch(GATE_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({codes:Array.from(new Set(codes.concat(Object.keys(gateDetails).filter(k=>/^[0-9]+$/.test(k))))).sort().map(c=>({code:c,detail:gateDetails[c]||'',points:gatePoints[c]||''})),names:Array.from(new Set(names.concat(Object.keys(gateDetails).filter(k=>!/^[0-9]+$/.test(k)))))})});
+    if(!gateSheetLoaded)await loadGateFromSheet();
+    const {codes,names}=gateCodes();
+    const syncedCodes=gateSyncedCodes||[],syncedNames=gateSyncedNames||[];
+    const sendCodes=Array.from(new Set(codes.concat(Object.keys(gateDetails).filter(k=>/^[0-9]+$/.test(k))).concat(forceId&&/^[0-9]+$/.test(forceId)?[forceId]:[])))
+      .filter(c=>!syncedCodes.includes(c)||gateDirty.includes(c)||c===forceId).sort();
+    const sendNames=Array.from(new Set(names.concat(Object.keys(gateDetails).filter(k=>!/^[0-9]+$/.test(k))).concat(forceId&&!/^[0-9]+$/.test(forceId)?[forceId]:[])))
+      .filter(n=>!syncedNames.includes(n)||gateDirty.includes(n)||n===forceId);
+    const res=await fetch(GATE_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({codes:sendCodes.map(c=>({code:c,detail:gateDetails[c]||'',points:gatePoints[c]||''})),names:sendNames})});
     const data=await res.json();
-    if(data.codes){data.codes.forEach(c=>{if(c.detail)gateDetails[c.code]=c.detail;});try{localStorage.setItem('gateDetails',JSON.stringify(gateDetails));}catch(e){}}
+    if(data.codes){sheetCodes=data.codes.map(c=>c.code);data.codes.forEach(c=>{if(c.detail)gateDetails[c.code]=c.detail;if(c.points)gatePoints[c.code]=c.points;});}
+    if(data.names)sheetNames=data.names;
+    gateSyncedCodes=Array.from(new Set(syncedCodes.concat(sendCodes).concat(sheetCodes)));
+    gateSyncedNames=Array.from(new Set(syncedNames.concat(sendNames).concat(sheetNames)));
+    gateDirty=gateDirty.filter(id=>!sendCodes.includes(id)&&!sendNames.includes(id));
+    gateSheetLoaded=true;
+    try{localStorage.setItem('sheetCodes',JSON.stringify(sheetCodes));localStorage.setItem('sheetNames',JSON.stringify(sheetNames));localStorage.setItem('gateDetails',JSON.stringify(gateDetails));localStorage.setItem('gatePoints',JSON.stringify(gatePoints));localStorage.setItem('gateSyncedCodes',JSON.stringify(gateSyncedCodes));localStorage.setItem('gateSyncedNames',JSON.stringify(gateSyncedNames));localStorage.setItem('gateDirty',JSON.stringify(gateDirty));}catch(e){}
     const el=document.getElementById('currentCode');if(el&&data.maxCode)el.textContent='目前編號 '+data.maxCode;
     msg.textContent='✓ 已同步，目前編號 '+(data.maxCode||'----');
-    renderGateList();
+    renderGateList();refreshCurrentCode();
   }catch(e){msg.textContent='同步失敗，請確認網路再按一次';}
 };
 setInterval(renderGateList,2000);renderGateList();loadGateFromSheet();
