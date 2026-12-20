@@ -199,6 +199,21 @@
     <select class="week-select" id="weekSelect" onchange="selectWeek(this.value)"></select>
   </div>
   <div id="copyDone"></div>
+  <div id="gateSyncBox" style="margin-top:14px">
+    <div style="display:flex;gap:6px;align-items:center">
+      <select id="gateSelect" onchange="gateSelectChange()" style="flex:1;box-sizing:border-box;padding:7px 9px;background:#17171b;color:#ece5d3;border:1px solid rgba(201,162,39,.6);border-radius:10px;font-size:13px"></select>
+      <button class="outline-btn" style="padding:6px 14px;font-size:12px;white-space:nowrap" onclick="editGateDetail(document.getElementById('gateSelect').value)">詳細資料</button>
+    </div>
+    <div id="gateDetailNow" style="font-size:11px;color:#8a7c60;margin-top:6px"></div>
+    <div id="gateEditor" style="display:none;margin-top:8px;border:1px solid rgba(201,162,39,.6);border-radius:10px;padding:10px;background:#111">
+      <div id="gateEditorTitle" style="font-size:13px;color:#e8c87a;letter-spacing:2px"></div>
+      <input id="gateDetailInput" type="text" autocomplete="off" placeholder="王 0900123123" style="box-sizing:border-box;width:100%;margin-top:6px;padding:7px 9px;background:#17171b;color:#ece5d3;border:1px solid rgba(201,162,39,.6);border-radius:10px;font-size:14px">
+      <button class="outline-btn" style="width:100%;margin-top:6px;padding:6px" onclick="saveGateDetail()">儲存詳細資料</button>
+    </div>
+    <div id="currentCode" style="font-size:11px;color:#8a7c60;margin:12px 0 8px;text-align:center">目前編號 ----</div>
+    <div style="text-align:center"><button class="outline-btn" style="padding:9px 30px;letter-spacing:3px" onclick="syncGateCodes()">同步編號</button></div>
+    <div id="gateSyncMsg" style="font-size:12px;color:#a8d8a8;margin-top:8px;min-height:16px;text-align:center"></div>
+  </div>
 
   </div>
 
@@ -779,6 +794,67 @@ function salaryShot(){
   document.getElementById('salaryShotBox').style.display='block';
   img.scrollIntoView({behavior:'smooth'});
 }
+
+function gateCodes(){
+  const list=(typeof records!=='undefined'?records:[]);
+  const codes=[],names=[];
+  list.forEach(r=>{const v=String(r.customerId||'').trim();if(!v)return;
+    if(/^[0-9]+$/.test(v)){const c=v.padStart(4,'0');if(!codes.includes(c))codes.push(c);}
+    else if(!names.includes(v))names.push(v);});
+  codes.sort();return{codes,names};
+}
+function refreshCurrentCode(){
+  const {codes}=gateCodes();const el=document.getElementById('currentCode');
+  if(el)el.textContent='目前編號 '+(codes.length?codes[codes.length-1]:'----');
+}
+function syncGateCodes(){
+  const {codes,names}=gateCodes();refreshCurrentCode();
+  document.getElementById('gateSyncMsg').textContent='預覽：將同步 A欄 '+codes.length+' 個編號、B欄 '+names.length+' 個客稱（正式版等試算表連結）';
+}
+setInterval(refreshCurrentCode,1000);refreshCurrentCode();
+
+let gateDetails={};
+try{gateDetails=JSON.parse(localStorage.getItem('gateDetails')||'{}');}catch(e){gateDetails={};}
+let gateEditing='';
+function renderGateList(){
+  const {codes,names}=gateCodes();const sel=document.getElementById('gateSelect');if(!sel)return;
+  const cur=sel.value;
+  const rows=codes.concat(names);
+  sel.innerHTML=rows.length?rows.map(id=>'<option value="'+id+'">'+id+(gateDetails[id]?'　'+gateDetails[id]:'')+'</option>').join(''):'<option value="">尚無編號／暱稱</option>';
+  if(rows.includes(cur))sel.value=cur;
+  gateSelectChange();
+}
+function gateSelectChange(){
+  const sel=document.getElementById('gateSelect');const el=document.getElementById('gateDetailNow');if(!sel||!el)return;
+  el.textContent=sel.value&&gateDetails[sel.value]?sel.value+'：'+gateDetails[sel.value]:'';
+}
+function editGateDetail(id){
+  gateEditing=id;
+  document.getElementById('gateEditor').style.display='block';
+  document.getElementById('gateEditorTitle').textContent=id+' 詳細資料';
+  document.getElementById('gateDetailInput').value=gateDetails[id]||'';
+}
+function saveGateDetail(){
+  gateDetails[gateEditing]=document.getElementById('gateDetailInput').value.trim();
+  try{localStorage.setItem('gateDetails',JSON.stringify(gateDetails));}catch(e){}
+  document.getElementById('gateEditor').style.display='none';
+  document.getElementById('gateSyncMsg').textContent='✓ '+gateEditing+' 詳細資料已儲存，按同步編號送進 B 欄';
+  renderGateList();
+}
+const GATE_URL='https://script.google.com/macros/s/AKfycbwz-spaRpMv6mKIdwHcMB2Th8FjeDyge1e32ByygSH1ZHXdlMZzYdddA5axtjWi_t-A/exec';
+syncGateCodes=async function(){
+  const {codes,names}=gateCodes();
+  const msg=document.getElementById('gateSyncMsg');msg.textContent='同步中…';
+  try{
+    const res=await fetch(GATE_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({codes:codes.map(c=>({code:c,detail:gateDetails[c]||''})),names})});
+    const data=await res.json();
+    if(data.codes){data.codes.forEach(c=>{if(c.detail)gateDetails[c.code]=c.detail;});try{localStorage.setItem('gateDetails',JSON.stringify(gateDetails));}catch(e){}}
+    const el=document.getElementById('currentCode');if(el&&data.maxCode)el.textContent='目前編號 '+data.maxCode;
+    msg.textContent='✓ 已同步，目前編號 '+(data.maxCode||'----');
+    renderGateList();
+  }catch(e){msg.textContent='同步失敗，請確認網路再按一次';}
+};
+setInterval(renderGateList,2000);renderGateList();
 </script>
 </body>
 </html>
