@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>享樂業績登記</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -148,6 +148,19 @@
   .salary-total .num { font-size: 24px; color: #e8cf8f; }
   .salary-note { font-size: 12px; color: #8d8674; margin-top: 8px; line-height: 1.6; }
   .footer { text-align: center; font-size: 13px; letter-spacing: 3px; color: #c9a45c; margin-top: 12px; }
+
+/* 自動適配各手機螢幕＋防點輸入放大 */
+html{font-size:clamp(13px,3.9vw,16px);-webkit-text-size-adjust:100%}
+body{max-width:100vw;overflow-x:hidden}
+img,video{max-width:100%}
+textarea,select{font-size:16px!important}
+#popMask{display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:99999;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+#popBox{width:100%;max-width:340px;background:linear-gradient(165deg,#1c1913,#100e0a);border:1px solid #4a3f28;border-radius:14px;padding:18px 16px;text-align:center;box-sizing:border-box;font-family:"PingFang TC","Microsoft JhengHei",sans-serif}
+#popTitle{color:#e9d8a6;letter-spacing:2px;font-size:14px;margin-bottom:12px}
+#popInput{width:100%;font-size:18px;text-align:center;padding:12px;background:#0c0b09;border:1px solid #4a3f28;color:#f3eee3;border-radius:9px;box-sizing:border-box}
+#popBtns{display:flex;gap:8px;margin-top:14px}
+#popBtns button{flex:1;margin:0;padding:11px;font-size:15px;border:none;border-radius:999px;background:linear-gradient(100deg,#9a7b3f,#e9d8a6 45%,#c9a45c 70%,#8a6d35);color:#1c1505;font-weight:700;letter-spacing:2px;width:auto}
+#popCancel{background:transparent!important;color:#d8c08a!important;border:1px solid #4a3f28!important}
 </style>
 </head>
 <body>
@@ -1050,6 +1063,43 @@ setInterval(renderGateList,2000);renderGateList();loadGateFromSheet();
   if(di)di.addEventListener('input',()=>{if(gateEditing){gateDetails[gateEditing]=di.value.trim();markDirty(gateEditing);}});
   if(pi)pi.addEventListener('input',()=>{if(gateEditing){gatePoints[gateEditing]=pi.value.trim();markDirty(gateEditing);}});
   if(qi)qi.addEventListener('input',()=>{const v=(mi&&mi.value.trim())||'';if(!v)return;const id=/^[0-9]+$/.test(v)?v.padStart(4,'0'):v;gatePoints[id]=qi.value.trim();markDirty(id);});
+})();
+</script>
+
+<div id="popMask"><div id="popBox"><div id="popTitle">輸入</div><input id="popInput"><div id="popBtns"><button id="popCancel" type="button">取消</button><button id="popOk" type="button">確定</button></div></div></div>
+<script>
+(function(){
+ if(window.__popDone)return;window.__popDone=1;
+ var cur=null,mask=document.getElementById('popMask'),inp=document.getElementById('popInput'),ttl=document.getElementById('popTitle');
+ function openPop(el){
+   cur=el;
+   ttl.textContent=el.placeholder||el.getAttribute('aria-label')||'輸入';
+   inp.value=el.value||'';
+   inp.type=(el.type==='password')?'password':'text';
+   inp.inputMode=el.inputMode||((el.type==='number'||el.type==='tel')?'decimal':'text');
+   mask.style.display='flex';
+   setTimeout(function(){inp.focus();try{inp.select()}catch(e){}},60);
+ }
+ function closePop(){mask.style.display='none';cur=null}
+ document.getElementById('popOk').onclick=function(){
+   if(cur){cur.value=inp.value;
+     cur.dispatchEvent(new Event('input',{bubbles:true}));
+     cur.dispatchEvent(new Event('change',{bubbles:true}));
+     cur.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+   }
+   closePop();
+ };
+ document.getElementById('popCancel').onclick=closePop;
+ mask.onclick=function(e){if(e.target===mask)closePop()};
+ inp.onkeydown=function(e){if(e.key==='Enter')document.getElementById('popOk').click()};
+ document.addEventListener('click',function(e){
+   var el=e.target;
+   if(!el||el.tagName!=='INPUT')return;
+   if(el.id==='popInput')return;
+   if(['checkbox','radio','file','date','time','hidden','range','color','submit','button'].indexOf(el.type)>-1)return;
+   if(el.dataset&&el.dataset.nopop)return;
+   e.preventDefault();el.blur();openPop(el);
+ },true);
 })();
 </script>
 </body>
