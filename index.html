@@ -318,10 +318,10 @@ function parseLine(text, defaultDate) {
   let shop = shop0, timeSlot = timeSlot0;
   const prNames = tokens.slice(2, -1);
   const customerId = tokens[tokens.length - 1];
-  const nm = shop.match(/^([1-7])館?$/);
+  const nm = shop.match(/^([1-9])館?$/);
   if (nm) shop = VENUES[Number(nm[1]) - 1];
   if (!VENUES.includes(shop) && !ALIASES.includes(shop))
-    return { error: `館別看不懂：「${shop}」，可用 1～7 或館名` };
+    return { error: `館別看不懂：「${shop}」，可用 1～${VENUES.length} 或館名` };
   if (!/^\d{1,2}:?\d{2}$/.test(timeSlot))
     return { error: `時段要打數字，例如 1300（你打的是「${timeSlot}」）` };
   const cleanTime = timeSlot.replace(':', '');
@@ -782,7 +782,7 @@ function addVenue() {
   if (!name) return;
   if (VENUES.includes(name)) { $('msg').textContent = `「${name}」已經有了`; $('msg').className = 'err'; return; }
   VENUES.push(name);
-  saveVenues(); renderChips();
+  saveVenues(); renderChips(); queueSalesSync(null);
   $('newVenue').value = '';
   $('msg').textContent = `已新增館別：${name}`;
   $('msg').className = 'ok';
@@ -793,13 +793,13 @@ function renameVenue(oldName, newName) {
   if (VENUES.includes(newName)) { $('msg').textContent = `「${newName}」已經有了`; $('msg').className = 'err'; return; }
   VENUES = VENUES.map(v => v === oldName ? newName : v);
   records.forEach(r => { if (r.shop === oldName) { r.shop = newName; idbPut(r); } });
-  saveVenues(); lsSave(); renderChips(); render();
+  saveVenues(); lsSave(); renderChips(); render(); queueSalesSync(null);
   $('msg').textContent = `已改名：${oldName} → ${newName}（舊紀錄一起改）`;
   $('msg').className = 'ok';
 }
 function deleteVenue(name) {
   VENUES = VENUES.filter(v => v !== name);
-  saveVenues(); renderChips();
+  saveVenues(); renderChips(); queueSalesSync(null);
   $('msg').textContent = `已刪除館別：${name}（舊紀錄還在）`;
   $('msg').className = 'ok';
 }
@@ -809,7 +809,7 @@ function insertToken(token, atStart) {
   let parts = input.value.trim().split(/\s+/).filter(Boolean);
   if (atStart) {
     const idx = (parts.length && (/^\d{1,2}[\/-]\d{1,2}$/.test(parts[0]) || /^\d{4}-\d{2}-\d{2}$/.test(parts[0]))) ? 1 : 0;
-    if (parts.length > idx && (VENUES.includes(parts[idx]) || ALIASES.includes(parts[idx]) || /^[1-7]館?$/.test(parts[idx]))) parts[idx] = token;
+    if (parts.length > idx && (VENUES.includes(parts[idx]) || ALIASES.includes(parts[idx]) || /^[1-9]館?$/.test(parts[idx]))) parts[idx] = token;
     else parts.splice(idx, 0, token);
   } else if (!parts.includes(token)) parts.push(token);
   input.value = parts.join(' ') + ' ';
