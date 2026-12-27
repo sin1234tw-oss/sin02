@@ -269,6 +269,13 @@ textarea,select{font-size:16px!important}
       <button class="outline-btn" style="flex:1" onclick="makeBackup()">複製備份</button>
       <button class="outline-btn" style="flex:1" onclick="document.getElementById('backupFile').click()">選備份檔還原</button><input type="file" id="backupFile" accept=".txt" style="display:none" onchange="restoreFromFile(this)">
     </div>
+    <div style="border-top:1px solid rgba(201,162,39,.35);margin-top:14px;padding-top:12px;">
+      <div style="color:#e6c65c;letter-spacing:2px;margin-bottom:8px;">業績登記同步</div>
+      <div style="font-size:.8rem;color:#a99f83;line-height:1.7;margin-bottom:10px;">每次新登記會自動寫入「客戶資訊」試算表第二分頁「業績登記」。第一次先輸入主人碼，按下面按鈕把以前月份一起補上，之後不用再按。</div>
+      <input id="salesOwnerInput" type="password" autocomplete="off" placeholder="主人碼（輸入一次就記住）" style="width:100%;box-sizing:border-box;background:#111;border:1px solid rgba(201,162,39,.35);border-radius:8px;color:#ece5d3;padding:10px;font-size:16px;">
+      <button class="outline-btn" style="width:100%;margin-top:10px" onclick="syncSalesManual()">同步業績登記到試算表</button>
+      <div id="salesSyncMsg" style="font-size:.8rem;color:#c9a45c;min-height:18px;margin-top:8px;"></div>
+    </div>
   </div>
   <div class="footer">SIN 製作</div>
 </div>
@@ -540,6 +547,7 @@ function saveBonus() {
   try { localStorage.setItem('EnjoySalesDB_PWA_bonus', JSON.stringify(bonusSettings)); } catch (e) {}
   renderSalary();
   $('salaryNote').textContent = '獎金設定已確認存好。';
+  queueSalesSync(null);
 }
 function shareSalaryToLine() {
   const data = salaryData();
@@ -682,8 +690,10 @@ function deleteRecord(id) {
     return;
   }
   pendingDeleteId = null;
+  const delRec = records.find(r => r.id === id);
   records = records.filter(r => r.id !== id);
   lsSave(); idbDelete(id); render();
+  if (delRec) queueSalesSync([String(delRec.date||'').slice(0,7)]);
 }
 let editingId = null;
 function editRecord(id) {
@@ -833,6 +843,7 @@ function submitEntry() {
       return;
     }
     const idx = records.findIndex(x => x.id === editingId);
+    const oldYm = idx >= 0 ? String(records[idx].date||'').slice(0,7) : '';
     if (idx >= 0) {
       records[idx] = Object.assign({}, r.record, { id: editingId });
       lsSave(); idbPut(records[idx]);
@@ -845,6 +856,7 @@ function submitEntry() {
     $('submitBtn').textContent = '確認登記';
     $('cancelEditBtn').style.display = 'none';
     showPage('memo');
+    queueSalesSync([oldYm, String(r.record.date||'').slice(0,7)]);
     return;
   }
   const record = r.record;
@@ -862,6 +874,7 @@ function submitEntry() {
   $('msg').textContent = `已登記 ${r.records.length} 隻：${shortDate(record.date)} ${record.shop} ${record.timeSlot} ${r.records.map(rec => rec.prName).join('、')} ${record.customerId}${record.note ? ' ' + record.note : ''}`;
   $('msg').className = 'ok';
   render();
+  queueSalesSync([String(record.date||'').slice(0,7)]);
   $('quickInput').focus();
 }
 $('quickInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitEntry(); });
@@ -1020,6 +1033,89 @@ function saveGateDetail(){
   renderGateList();
 }
 const GATE_URL='https://script.google.com/macros/s/AKfycbwz-spaRpMv6mKIdwHcMB2Th8FjeDyge1e32ByygSH1ZHXdlMZzYdddA5axtjWi_t-A/exec';
+
+/* ---------- 業績登記同步到「客戶資訊」第二分頁 ---------- */
+function buildSalesMonths(onlyYms){
+  const ymSet = new Set();
+  records.forEach(r=>{ const ym=String(r.date||'').slice(0,7); if(/^\d{4}-\d{2}$/.test(ym)) ymSet.add(ym); });
+  (onlyYms||[]).forEach(ym=>{ if(/^\d{4}-\d{2}$/.test(ym||'')) ymSet.add(ym); });
+  let yms = Array.from(ymSet).sort();
+  if(onlyYms) yms = yms.filter(ym=>onlyYms.includes(ym));
+  const today = todayStr();
+  return yms.map(ym=>{
+    const y = Number(ym.slice(0,4)), mo = Number(ym.slice(5,7));
+    const monthRecs = records.filter(r=>String(r.date||'').slice(0,7)===ym);
+    const shops = VENUES.slice();
+    monthRecs.forEach(r=>{ if(!shops.includes(r.shop)) shops.push(r.shop); });
+    const weeks = [];
+    let mon = mondayOf(new Date(y, mo-1, 1));
+    const lastDay = new Date(y, mo, 0);
+    while(mon <= lastDay){
+      const sun = new Date(mon.getTime() + 6*24*60*60*1000);
+      const wRecs = monthRecs.filter(r=>r.date>=toStr(mon) && r.date<=toStr(sun));
+      weeks.push({
+        label: shortDate(toStr(mon)) + '-' + shortDate(toStr(sun)),
+        current: today>=toStr(mon) && today<=toStr(sun),
+        counts: shops.map(shop=>wRecs.filter(r=>r.shop===shop).length),
+        total: wRecs.length,
+        net: wRecs.reduce((a,r)=>a + bonusOf(r.shop) - (r.discount||0), 0)
+      });
+      mon = new Date(mon.getTime() + 7*24*60*60*1000);
+    }
+    const venues = shops.map((shop,i)=>{
+      const list = monthRecs.filter(r=>r.shop===shop);
+      return {
+        name: (i<8 ? (i+1)+'館-' : '') + shop,
+        total: list.length,
+        gross: list.length * bonusOf(shop),
+        discount: list.reduce((a,r)=>a+(r.discount||0),0)
+      };
+    });
+    return {
+      ym: ym, label: y+'年'+mo+'月份', weeks: weeks, venues: venues,
+      totalCount: monthRecs.length,
+      totalGross: venues.reduce((a,v)=>a+v.gross,0),
+      totalDiscount: venues.reduce((a,v)=>a+v.discount,0),
+      totalNet: weeks.reduce((a,w)=>a+w.net,0)
+    };
+  }).filter(m=>m.totalCount>0 || (onlyYms && onlyYms.includes(m.ym)));
+}
+let salesSyncTimer = null, salesPendingYms = null;
+function queueSalesSync(yms){
+  if(!localStorage.getItem('salesSyncOwner')) return;
+  if(yms===null) salesPendingYms = null;
+  else if(salesPendingYms!==null) salesPendingYms = Array.from(new Set([].concat(salesPendingYms||[], yms.filter(Boolean))));
+  clearTimeout(salesSyncTimer);
+  salesSyncTimer = setTimeout(()=>{ const p=salesPendingYms; salesPendingYms=[]; syncSales(p,false); }, 800);
+}
+async function syncSales(onlyYms, manual){
+  const msg = document.getElementById('salesSyncMsg');
+  const input = document.getElementById('salesOwnerInput');
+  let owner = (input && input.value.trim()) || localStorage.getItem('salesSyncOwner') || '';
+  if(!owner){ if(manual && msg) msg.textContent='先輸入主人碼，再按同步'; return false; }
+  const months = buildSalesMonths(onlyYms);
+  if(manual && msg) msg.textContent='同步中…';
+  try{
+    const res = await fetch(GATE_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'salesSync',owner:owner,months:months})});
+    const data = await res.json();
+    if(data && data.ok){
+      try{ localStorage.setItem('salesSyncOwner', owner); }catch(e){}
+      if(msg) msg.textContent='✓ 已同步到「業績登記」分頁（'+months.length+' 個月份）';
+      return true;
+    }
+    if(msg) msg.textContent = data && data.error==='owner' ? '主人碼不對，沒有寫入' : '同步失敗，等一下再按一次';
+    return false;
+  }catch(e){
+    if(msg) msg.textContent='同步失敗（網路或程式還沒部署），等一下再按一次';
+    return false;
+  }
+}
+function syncSalesManual(){ syncSales(null, true); }
+try{
+  const savedOwner = localStorage.getItem('salesSyncOwner');
+  const ownerInput = document.getElementById('salesOwnerInput');
+  if(savedOwner && ownerInput) ownerInput.value = savedOwner;
+}catch(e){}
 syncGateCodes=async function(){
   const _mid=(document.getElementById('gateManualId')||{}).value?.trim()||'';
   const _qp=(document.getElementById('gatePointsQuick')||{}).value?.trim()||'';
