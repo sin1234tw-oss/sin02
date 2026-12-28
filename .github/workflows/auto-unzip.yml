@@ -1,0 +1,49 @@
+name: 自動解壓上線
+on:
+  push:
+    paths:
+      - '*.zip'
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 解壓 zip 並放好
+        shell: bash
+        run: |
+          set -e
+          shopt -s nullglob
+          zips=(*.zip)
+          if [ ${#zips[@]} -eq 0 ]; then echo "沒有 zip"; exit 0; fi
+          for z in "${zips[@]}"; do
+            echo "處理 $z"
+            rm -rf /tmp/unzip_tmp && mkdir -p /tmp/unzip_tmp
+            unzip -o -q "$z" -d /tmp/unzip_tmp
+            if find /tmp/unzip_tmp \( -path '*/.github/*' -o -name '.git' \) | grep -q .; then
+              echo "zip 裡有 .github 或 .git，拒絕處理"
+              exit 1
+            fi
+            entries=(/tmp/unzip_tmp/*)
+            repo="${GITHUB_REPOSITORY##*/}"
+            if [ ${#entries[@]} -eq 1 ] && [ -d "${entries[0]}" ] && [ "$(basename "${entries[0]}")" = "$repo" ]; then
+              src="${entries[0]}"
+            else
+              src=/tmp/unzip_tmp
+            fi
+            if [ -d "$src/班表上傳" ]; then
+              echo "班表上傳整包替換，先清掉舊照片"
+              rm -rf ./班表上傳
+            fi
+            cp -a "$src"/. ./
+            rm -f "$z"
+          done
+      - name: 提交上線
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "沒有變更"; exit 0; fi
+          git commit -m "自動解壓上線"
+          git push
